@@ -3,7 +3,7 @@ import { Download, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/hooks/use-clinic";
 import { ErrorState, Field, PageHeader, PageSkeleton, Stat } from "@/components/kit";
-import { CATEGORY, INVOICE_STATUS, METHOD, addDays, dayKey, fcfa, fullName, remaining, todayKey } from "@/lib/fmt";
+import { CATEGORY, INVOICE_STATUS, METHOD, addDays, dayKey, expenseVatAmount, fcfa, fullName, invoiceVat, remaining, todayKey, vatLabel } from "@/lib/fmt";
 
 function csv(name: string, header: string[], rows: (string | number)[][]) {
   const esc = (v: string | number) => {
@@ -53,11 +53,19 @@ export default function Rapports() {
       return [...m.entries()].map(([label, v]) => ({ label, value: v.value, sub: `${v.count}` })).sort((a, b) => b.value - a.value);
     };
     const invById = new Map(ws.invoices.map((i) => [i.id, i]));
+    // TVA (décision Cap, 21 nov. 2026) : collectée sur les factures émises
+    // sur la période, déductible sur les dépenses (montant « dont TVA »),
+    // nette = collectée − déductible. Les factures antérieures à la TVA
+    // n'ont pas de ventilation : elles comptent 0 en TVA collectée.
+    const vatCollected = invs.reduce((s, i) => s + invoiceVat(i).vatAmount, 0);
+    const vatBilledHt = invs.reduce((s, i) => s + invoiceVat(i).subtotal, 0);
+    const vatDeductible = exps.reduce((s, e) => s + expenseVatAmount(e), 0);
     return {
       pays, exps, invs,
       receipts: pays.reduce((s, p) => s + p.amount, 0),
       expenses: exps.reduce((s, e) => s + e.amount, 0),
       billed: invs.reduce((s, i) => s + i.total, 0),
+      vatCollected, vatBilledHt, vatDeductible, vatNet: vatCollected - vatDeductible,
       byMethod: group(pays, (p) => METHOD[p.method], (p) => p.amount),
       byService: group(pays, (p) => invById.get(p.invoiceId)?.service ?? "Autre", (p) => p.amount),
       byBilledService: group(invs, (i) => i.service, (i) => i.total),
@@ -83,8 +91,8 @@ export default function Rapports() {
         actions={
           <>
             <Button variant="outline" onClick={() => csv(`encaissements_${tag}.csv`, ["Date", "Reçu", "Patient", "Facture", "Prestation", "Mode", "Référence", "Montant FCFA"], r.pays.map((p) => { const i = ws.invoices.find((x) => x.id === p.invoiceId); return [p.createdAt, p.receiptNumber, pName(p.patientId), i?.number ?? "", i?.service ?? "", METHOD[p.method], p.reference, p.amount]; }))} data-testid="button-export-payments"><Download className="size-4 mr-1.5" /> Encaissements</Button>
-            <Button variant="outline" onClick={() => csv(`depenses_${tag}.csv`, ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant FCFA"], r.exps.map((e) => [e.createdAt, e.label, e.supplier, CATEGORY[e.category], METHOD[e.method], e.amount]))} data-testid="button-export-expenses"><Download className="size-4 mr-1.5" /> Dépenses</Button>
-            <Button variant="outline" onClick={() => csv(`factures_${tag}.csv`, ["Date", "Facture", "Patient", "Prestation", "Total FCFA", "Payé FCFA", "Reste FCFA", "Statut"], r.invs.map((i) => [i.createdAt, i.number, pName(i.patientId), i.service, i.total, i.paid, remaining(i), INVOICE_STATUS[i.status]]))} data-testid="button-export-invoices"><Download className="size-4 mr-1.5" /> Factures</Button>
+            <Button variant="outline" onClick={() => csv(`depenses_${tag}.csv`, ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant FCFA", "Dont TVA FCFA"], r.exps.map((e) => [e.createdAt, e.label, e.supplier, CATEGORY[e.category], METHOD[e.method], e.amount, expenseVatAmount(e)]))} data-testid="button-export-expenses"><Download className="size-4 mr-1.5" /> Dépenses</Button>
+            <Button variant="outline" onClick={() => csv(`factures_${tag}.csv`, ["Date", "Facture", "Patient", "Prestation", "Total HT FCFA", "Taux TVA %", "TVA FCFA", "Total TTC FCFA", "Payé FCFA", "Reste FCFA", "Statut"], r.invs.map((i) => { const v = invoiceVat(i); return [i.createdAt, i.number, pName(i.patientId), i.service, v.subtotal, v.vatRate ?? "", v.vatAmount, i.total, i.paid, remaining(i), INVOICE_STATUS[i.status]]; }))} data-testid="button-export-invoices"><Download className="size-4 mr-1.5" /> Factures</Button>
           </>
         } />
 
@@ -102,7 +110,13 @@ export default function Rapports() {
         <Stat label="Encaissé" value={fcfa(r.receipts)} tone="lagoon" hint={`${r.pays.length} reçu(s)`} />
         <Stat label="Dépenses" value={fcfa(r.expenses)} tone="saffron" hint={`${r.exps.length} sortie(s)`} />
         <Stat label="Résultat de trésorerie" value={fcfa(r.receipts - r.expenses)} hint="Encaissé moins dépenses" />
-        <Stat label="Facturé sur la période" value={fcfa(r.billed)} tone="danger" hint={`Reste dû global : ${fcfa(outstanding)}`} />
+        <Stat label="Facturé sur la période (TTC)" value={fcfa(r.billed)} tone="danger" hint={`HT ${fcfa(r.vatBilledHt)} · dont TVA ${fcfa(r.vatCollected)} · Reste dû global : ${fcfa(outstanding)}`} />
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-3">
+        <Stat label="TVA collectée" value={fcfa(r.vatCollected)} tone="lagoon" hint={`Sur les factures émises du ${from} au ${to}${ws.settings.vatRate !== undefined ? ` · taux en vigueur ${vatLabel(ws.settings.vatRate ?? 18)}` : ""}`} testId="stat-vat-collected" />
+        <Stat label="TVA déductible" value={fcfa(r.vatDeductible)} tone="saffron" hint="TVA incluse dans les dépenses de la période" testId="stat-vat-deductible" />
+        <Stat label="TVA nette à payer" value={fcfa(r.vatNet)} hint={r.vatNet < 0 ? "Crédit de TVA : la TVA déductible dépasse la TVA collectée sur la période" : "TVA collectée moins TVA déductible"} testId="stat-vat-net" />
       </div>
 
       <div className="grid md:grid-cols-2 gap-3">

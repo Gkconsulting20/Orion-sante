@@ -150,6 +150,12 @@ export type Invoice = InvoiceInput & {
   status: InvoiceStatus;
   createdAt: string;
   anonymized?: boolean;
+  /** Total hors taxes (somme des lignes) */
+  subtotal?: number;
+  /** Taux de TVA appliqué, en % (ex. 18) */
+  vatRate?: number;
+  /** Montant de la TVA collectée sur cette facture */
+  vatAmount?: number;
 };
 
 export type PaymentInputMethod = typeof PaymentInputMethod[keyof typeof PaymentInputMethod];
@@ -223,6 +229,12 @@ export interface ExpenseInput {
      */
   amount: number;
   method: ExpenseInputMethod;
+  /**
+     * Dont TVA déductible incluse dans le montant (0 par défaut)
+     * @minimum 0
+     * @maximum 100000000
+     */
+  vatAmount?: number;
 }
 
 export type Expense = ExpenseInput & {
@@ -252,6 +264,12 @@ export interface Settings {
   email: string;
   /** @maxLength 500 */
   receiptFooter: string;
+  /**
+     * Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.
+     * @minimum 0
+     * @maximum 100
+     */
+  vatRate?: number;
   services: Service[];
   practitioners: string[];
 }

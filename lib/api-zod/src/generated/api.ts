@@ -65,6 +65,9 @@ export const getWorkspaceResponseExpensesItemOneSupplierMax = 200;
 
 export const getWorkspaceResponseExpensesItemOneAmountMax = 100000000;
 
+export const getWorkspaceResponseExpensesItemOneVatAmountMin = 0;
+export const getWorkspaceResponseExpensesItemOneVatAmountMax = 100000000;
+
 export const getWorkspaceResponseSettingsClinicNameMax = 150;
 
 export const getWorkspaceResponseSettingsAddressMax = 300;
@@ -74,6 +77,10 @@ export const getWorkspaceResponseSettingsPhoneMax = 30;
 export const getWorkspaceResponseSettingsEmailMax = 150;
 
 export const getWorkspaceResponseSettingsReceiptFooterMax = 500;
+
+export const getWorkspaceResponseSettingsVatRateDefault = 18;
+export const getWorkspaceResponseSettingsVatRateMin = 0;
+export const getWorkspaceResponseSettingsVatRateMax = 100;
 
 
 export const getWorkspaceResponseSettingsServicesItemPriceMin = 0;
@@ -147,7 +154,10 @@ export const GetWorkspaceResponse = zod.object({
   "paid": zod.number().int(),
   "status": zod.enum(['unpaid', 'partial', 'paid']),
   "createdAt": zod.string(),
-  "anonymized": zod.boolean().optional()
+  "anonymized": zod.boolean().optional(),
+  "subtotal": zod.number().int().optional().describe('Total hors taxes (somme des lignes)'),
+  "vatRate": zod.number().optional().describe('Taux de TVA appliqué, en % (ex. 18)'),
+  "vatAmount": zod.number().int().optional().describe('Montant de la TVA collectée sur cette facture')
 }))),
   "payments": zod.array(zod.object({
   "invoiceId": zod.string(),
@@ -167,7 +177,8 @@ export const GetWorkspaceResponse = zod.object({
   "supplier": zod.string().max(getWorkspaceResponseExpensesItemOneSupplierMax),
   "category": zod.enum(['supplies', 'salary', 'utilities', 'equipment', 'other']),
   "amount": zod.number().int().min(1).max(getWorkspaceResponseExpensesItemOneAmountMax),
-  "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank'])
+  "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
+  "vatAmount": zod.number().int().min(getWorkspaceResponseExpensesItemOneVatAmountMin).max(getWorkspaceResponseExpensesItemOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
 }).and(zod.object({
   "id": zod.string(),
   "createdAt": zod.string()
@@ -178,6 +189,7 @@ export const GetWorkspaceResponse = zod.object({
   "phone": zod.string().max(getWorkspaceResponseSettingsPhoneMax),
   "email": zod.string().max(getWorkspaceResponseSettingsEmailMax),
   "receiptFooter": zod.string().max(getWorkspaceResponseSettingsReceiptFooterMax),
+  "vatRate": zod.number().min(getWorkspaceResponseSettingsVatRateMin).max(getWorkspaceResponseSettingsVatRateMax).default(getWorkspaceResponseSettingsVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
   "services": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string().min(1),
@@ -582,7 +594,10 @@ export const CreateInvoiceResponse = zod.object({
   "paid": zod.number().int(),
   "status": zod.enum(['unpaid', 'partial', 'paid']),
   "createdAt": zod.string(),
-  "anonymized": zod.boolean().optional()
+  "anonymized": zod.boolean().optional(),
+  "subtotal": zod.number().int().optional().describe('Total hors taxes (somme des lignes)'),
+  "vatRate": zod.number().optional().describe('Taux de TVA appliqué, en % (ex. 18)'),
+  "vatAmount": zod.number().int().optional().describe('Montant de la TVA collectée sur cette facture')
 }))
 
 
@@ -631,6 +646,9 @@ export const createExpenseBodySupplierMax = 200;
 
 export const createExpenseBodyAmountMax = 100000000;
 
+export const createExpenseBodyVatAmountMin = 0;
+export const createExpenseBodyVatAmountMax = 100000000;
+
 
 
 export const CreateExpenseBody = zod.object({
@@ -638,7 +656,8 @@ export const CreateExpenseBody = zod.object({
   "supplier": zod.string().max(createExpenseBodySupplierMax),
   "category": zod.enum(['supplies', 'salary', 'utilities', 'equipment', 'other']),
   "amount": zod.number().int().min(1).max(createExpenseBodyAmountMax),
-  "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank'])
+  "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
+  "vatAmount": zod.number().int().min(createExpenseBodyVatAmountMin).max(createExpenseBodyVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
 })
 
 export const createExpenseResponseOneLabelMax = 300;
@@ -647,6 +666,9 @@ export const createExpenseResponseOneSupplierMax = 200;
 
 export const createExpenseResponseOneAmountMax = 100000000;
 
+export const createExpenseResponseOneVatAmountMin = 0;
+export const createExpenseResponseOneVatAmountMax = 100000000;
+
 
 
 export const CreateExpenseResponse = zod.object({
@@ -654,7 +676,8 @@ export const CreateExpenseResponse = zod.object({
   "supplier": zod.string().max(createExpenseResponseOneSupplierMax),
   "category": zod.enum(['supplies', 'salary', 'utilities', 'equipment', 'other']),
   "amount": zod.number().int().min(1).max(createExpenseResponseOneAmountMax),
-  "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank'])
+  "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
+  "vatAmount": zod.number().int().min(createExpenseResponseOneVatAmountMin).max(createExpenseResponseOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
 }).and(zod.object({
   "id": zod.string(),
   "createdAt": zod.string()
@@ -671,6 +694,10 @@ export const updateSettingsBodyEmailMax = 150;
 
 export const updateSettingsBodyReceiptFooterMax = 500;
 
+export const updateSettingsBodyVatRateDefault = 18;
+export const updateSettingsBodyVatRateMin = 0;
+export const updateSettingsBodyVatRateMax = 100;
+
 
 export const updateSettingsBodyServicesItemPriceMin = 0;
 
@@ -682,6 +709,7 @@ export const UpdateSettingsBody = zod.object({
   "phone": zod.string().max(updateSettingsBodyPhoneMax),
   "email": zod.string().max(updateSettingsBodyEmailMax),
   "receiptFooter": zod.string().max(updateSettingsBodyReceiptFooterMax),
+  "vatRate": zod.number().min(updateSettingsBodyVatRateMin).max(updateSettingsBodyVatRateMax).default(updateSettingsBodyVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
   "services": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string().min(1),
@@ -700,6 +728,10 @@ export const updateSettingsResponseEmailMax = 150;
 
 export const updateSettingsResponseReceiptFooterMax = 500;
 
+export const updateSettingsResponseVatRateDefault = 18;
+export const updateSettingsResponseVatRateMin = 0;
+export const updateSettingsResponseVatRateMax = 100;
+
 
 export const updateSettingsResponseServicesItemPriceMin = 0;
 
@@ -711,6 +743,7 @@ export const UpdateSettingsResponse = zod.object({
   "phone": zod.string().max(updateSettingsResponsePhoneMax),
   "email": zod.string().max(updateSettingsResponseEmailMax),
   "receiptFooter": zod.string().max(updateSettingsResponseReceiptFooterMax),
+  "vatRate": zod.number().min(updateSettingsResponseVatRateMin).max(updateSettingsResponseVatRateMax).default(updateSettingsResponseVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
   "services": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string().min(1),
@@ -921,7 +954,10 @@ export const ExportPatientResponse = zod.object({
   "paid": zod.number().int(),
   "status": zod.enum(['unpaid', 'partial', 'paid']),
   "createdAt": zod.string(),
-  "anonymized": zod.boolean().optional()
+  "anonymized": zod.boolean().optional(),
+  "subtotal": zod.number().int().optional().describe('Total hors taxes (somme des lignes)'),
+  "vatRate": zod.number().optional().describe('Taux de TVA appliqué, en % (ex. 18)'),
+  "vatAmount": zod.number().int().optional().describe('Montant de la TVA collectée sur cette facture')
 }))),
   "payments": zod.array(zod.object({
   "invoiceId": zod.string(),

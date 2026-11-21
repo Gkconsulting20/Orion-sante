@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Invoice, Patient, Payment, Settings, Visit } from "@workspace/api-client-react";
-import { METHOD, age, fDate, fDateTime, fcfa, fullName, num } from "@/lib/fmt";
+import { METHOD, age, fDate, fDateTime, fcfa, fullName, invoiceVat, num, vatLabel } from "@/lib/fmt";
 
 type Ctx = { print: (node: ReactNode) => void };
 const PrintCtx = createContext<Ctx>({ print: () => undefined });
@@ -64,6 +64,9 @@ export function ReceiptDoc({ payment, invoice, patient, settings, before, after 
           <tr><td style={{ color: "#666", width: 160 }}>Patient</td><td><b>{fullName(patient)}</b> {patient && `(${patient.number})`}</td></tr>
           <tr><td style={{ color: "#666" }}>Facture</td><td>{invoice?.number ?? "—"} · {invoice?.service}</td></tr>
           <tr><td style={{ color: "#666" }}>Total facture</td><td style={{ fontFamily: "JetBrains Mono, monospace" }}>{fcfa(invoice?.total ?? 0)}</td></tr>
+          {invoice && !invoiceVat(invoice).legacy && invoiceVat(invoice).vatAmount > 0 && (
+            <tr><td style={{ color: "#666" }}>Dont TVA ({vatLabel(invoiceVat(invoice).vatRate ?? 0)})</td><td style={{ fontFamily: "JetBrains Mono, monospace" }}>{fcfa(invoiceVat(invoice).vatAmount)}</td></tr>
+          )}
           <tr><td style={{ color: "#666" }}>Mode de paiement</td><td>{METHOD[payment.method]}{payment.reference ? ` · Réf. ${payment.reference}` : ""}</td></tr>
         </tbody>
       </table>
@@ -86,6 +89,7 @@ export function ReceiptDoc({ payment, invoice, patient, settings, before, after 
 }
 
 export function InvoiceDoc({ invoice, patient, settings }: { invoice: Invoice; patient?: Patient; settings: Settings }) {
+  const vat = invoiceVat(invoice);
   return (
     <div style={{ maxWidth: 680, margin: "0 auto" }}>
       <Letterhead s={settings} kind="Facture" number={invoice.number} date={fDate(invoice.createdAt)} />
@@ -113,7 +117,15 @@ export function InvoiceDoc({ invoice, patient, settings }: { invoice: Invoice; p
               <td style={right}>{num(l.quantity * l.unitPrice)}</td>
             </tr>
           ))}
-          <tr><td colSpan={3} style={{ ...cell, fontWeight: 700 }}>Total</td><td style={{ ...right, fontWeight: 700 }}>{fcfa(invoice.total)}</td></tr>
+          {vat.legacy ? (
+            <tr><td colSpan={3} style={{ ...cell, fontWeight: 700 }}>Total</td><td style={{ ...right, fontWeight: 700 }}>{fcfa(invoice.total)}</td></tr>
+          ) : (
+            <>
+              <tr><td colSpan={3} style={cell}>Total HT</td><td style={right}>{fcfa(vat.subtotal)}</td></tr>
+              <tr><td colSpan={3} style={cell}>TVA ({vatLabel(vat.vatRate ?? 0)})</td><td style={right}>{fcfa(vat.vatAmount)}</td></tr>
+              <tr><td colSpan={3} style={{ ...cell, fontWeight: 700 }}>Total TTC</td><td style={{ ...right, fontWeight: 700 }}>{fcfa(invoice.total)}</td></tr>
+            </>
+          )}
           <tr><td colSpan={3} style={cell}>Déjà payé</td><td style={right}>{fcfa(invoice.paid)}</td></tr>
           <tr><td colSpan={3} style={{ ...cell, fontWeight: 700 }}>Reste à payer</td><td style={{ ...right, fontWeight: 700 }}>{fcfa(Math.max(0, invoice.total - invoice.paid))}</td></tr>
         </tbody>

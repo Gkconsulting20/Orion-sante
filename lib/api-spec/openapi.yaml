@@ -565,6 +565,10 @@ components:
             status: { type: string, enum: [unpaid, partial, paid] }
             createdAt: { type: string }
             anonymized: { type: boolean }
+            # Ventilation TVA (montants HT, factures créées avant la TVA : absents).
+            subtotal: { type: integer, description: "Total hors taxes (somme des lignes)" }
+            vatRate: { type: number, description: "Taux de TVA appliqué, en % (ex. 18)" }
+            vatAmount: { type: integer, description: "Montant de la TVA collectée sur cette facture" }
     PaymentInput:
       type: object
       required: [invoiceId, amount, method, reference, requestId]
@@ -594,6 +598,7 @@ components:
         category: { type: string, enum: [supplies, salary, utilities, equipment, other] }
         amount: { type: integer, minimum: 1, maximum: 100000000 }
         method: { type: string, enum: [cash, tmoney, flooz, bank] }
+        vatAmount: { type: integer, minimum: 0, maximum: 100000000, description: "Dont TVA déductible incluse dans le montant (0 par défaut)" }
     Expense:
       allOf:
         - { $ref: "#/components/schemas/ExpenseInput" }
@@ -618,6 +623,7 @@ components:
         phone: { type: string, maxLength: 30 }
         email: { type: string, maxLength: 150 }
         receiptFooter: { type: string, maxLength: 500 }
+        vatRate: { type: number, minimum: 0, maximum: 100, default: 18, description: "Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture." }
         services:
           type: array
           items: { $ref: "#/components/schemas/Service" }

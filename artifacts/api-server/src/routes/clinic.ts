@@ -15,6 +15,7 @@ import {
   canRole, isClinicRole, ROLE_LABELS, type ClinicModule, type ClinicRole,
 } from "@workspace/api-zod";
 import { initialData, dashboard, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, type ClinicData } from "../lib/clinic-data";
+import { computeInvoiceTotals, normalizeVatRate } from "../lib/vat";
 import { PLATFORM_OWNER, clinicPlan, effectiveSubscriptionStatus, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 
@@ -404,15 +405,17 @@ mutation("put", "/visits/:id", UpdateVisitBody, CreateVisitResponse, (data, inpu
 mutation("post", "/invoices", CreateInvoiceBody, CreateInvoiceResponse, (data, input, req) => {
   requirePatient(data, input.patientId);
   if (input.visitId && !data.visits.some(v => v.id === input.visitId && v.patientId === input.patientId)) fail("La consultation ne correspond pas au patient.");
-  const total = input.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
+  // TVA (décision Cap, 21 nov. 2026) : les lignes sont hors taxes, le taux de
+  // la clinique s'applique automatiquement — total TTC = HT + TVA.
+  const { subtotal, vatRate, vatAmount, total } = computeInvoiceTotals(input.lines, data.settings.vatRate);
   if (!Number.isSafeInteger(total) || total <= 0 || total > 100000000) fail("Le total doit être compris entre 1 et 100 000 000 FCFA.");
   const invoice = {
     ...input, id: id(), number: `FAC-${new Date().getUTCFullYear()}-${String(data.invoices.length + 1).padStart(4, "0")}`,
-    total, paid: 0, status: "unpaid" as const, createdAt: now(),
+    subtotal, vatRate, vatAmount, total, paid: 0, status: "unpaid" as const, createdAt: now(),
   };
   data.invoices.unshift(invoice);
   activity(data, "invoice", `Facture ${invoice.number} créée`);
-  audit(data, req, "invoice.create", "invoice", invoice.number, `Facture ${invoice.number} créée — ${total.toLocaleString("fr-FR")} FCFA`);
+  audit(data, req, "invoice.create", "invoice", invoice.number, `Facture ${invoice.number} créée — ${total.toLocaleString("fr-FR")} FCFA TTC (HT ${subtotal.toLocaleString("fr-FR")} + TVA ${vatRate} % ${vatAmount.toLocaleString("fr-FR")})`);
   return invoice;
 }, 201, { perm: { module: "facturation", write: true } });
 mutation("post", "/payments", CreatePaymentBody, CreatePaymentResponse, (data, input, req) => {
@@ -440,7 +443,11 @@ mutation("post", "/expenses", CreateExpenseBody, CreateExpenseResponse, (data, i
   if (!input.label.trim()) fail("Le libellé de dépense est obligatoire.");
   if (input.method === "cash" && !data.cashSession.isOpen) fail("Ouvrez la caisse avant une dépense en espèces.", 409);
   if (input.method === "cash" && input.amount > cashBalance(data)) fail("Le solde en espèces est insuffisant.", 409);
-  const expense = { ...input, id: id(), createdAt: now() };
+  // TVA déductible : montant de TVA inclus dans la dépense, 0 par défaut ;
+  // il ne peut pas dépasser le montant total de la dépense.
+  const vatAmount = typeof input.vatAmount === "number" ? Math.round(input.vatAmount) : 0;
+  if (vatAmount < 0 || vatAmount > input.amount) fail("La TVA déductible ne peut pas dépasser le montant de la dépense.");
+  const expense = { ...input, vatAmount, id: id(), createdAt: now() };
   data.expenses.unshift(expense);
   activity(data, "expense", `Dépense enregistrée — ${expense.label}`);
   audit(data, req, "expense.create", "expense", expense.id, `Dépense enregistrée — ${expense.label}`);
@@ -449,10 +456,12 @@ mutation("post", "/expenses", CreateExpenseBody, CreateExpenseResponse, (data, i
 mutation("put", "/settings", UpdateSettingsBody, UpdateSettingsResponse, (data, input, req) => {
   if (!input.clinicName.trim() || input.services.some(s => !s.name.trim() || !Number.isSafeInteger(s.price))) fail("Vérifiez le nom de l’établissement et les tarifs.");
   if (new Set(input.services.map(s => s.id)).size !== input.services.length) fail("Les identifiants de services doivent être uniques.");
-  data.settings = input;
+  // TVA (décision Cap, 21 nov. 2026) : taux de la clinique, 0–100 %, défaut 18 %.
+  // Le schéma zod applique déjà min/max et le défaut ; on normalise par sécurité.
+  data.settings = { ...input, vatRate: normalizeVatRate(input.vatRate ?? data.settings.vatRate) };
   activity(data, "settings", "Paramètres de l’établissement mis à jour");
   audit(data, req, "settings.update", "settings", "clinic", "Paramètres de l’établissement mis à jour");
-  return input;
+  return data.settings;
 }, 200, { perm: { module: "parametres", write: true } });
 mutation("post", "/cash-session", SetCashSessionBody, SetCashSessionResponse, (data, input, req) => {
   if (input.action === "open") {

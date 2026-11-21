@@ -37,10 +37,14 @@ import {
   fromLocalInput,
   fullName,
   intOnly,
+  invoiceVat,
   nowLocalInput,
   paymentBalances,
   remaining,
   toLocalInput,
+  vatLabel,
+  vatOn,
+  vatRateOf,
 } from "@/lib/fmt";
 
 type Base = { open: boolean; onOpenChange: (o: boolean) => void };
@@ -292,7 +296,11 @@ export function InvoiceDialog({ open, onOpenChange, ws, patientId, visitId, onCr
   }, [open, patientId, visitId]);
 
   const visits = useMemo(() => ws.visits.filter((v) => v.patientId === pid && v.status !== "cancelled").sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)), [ws.visits, pid]);
+  // TVA : les lignes sont hors taxes, le taux de la clinique s'applique
+  // automatiquement (décision Cap, 21 nov. 2026 — défaut 18 %).
+  const vatRate = vatRateOf(ws.settings);
   const total = lines.reduce((s, l) => s + intOnly(l.quantity) * intOnly(l.unitPrice), 0);
+  const vatAmount = vatOn(total, vatRate);
   const setLine = (i: number, k: keyof LineDraft, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
 
   async function submit(e: FormEvent) {
@@ -369,11 +377,12 @@ export function InvoiceDialog({ open, onOpenChange, ws, patientId, visitId, onCr
               ))}
             </div>
           </div>
-          <div className="flex justify-between items-baseline rounded-xl bg-ink text-primary-foreground px-4 py-3">
-            <span className="label-s !text-primary-foreground/70">Total estimé</span>
-            <span className="num text-xl font-semibold" data-testid="text-invoice-total">{fcfa(total)}</span>
+          <div className="rounded-xl bg-ink text-primary-foreground px-4 py-3 space-y-1">
+            <div className="flex justify-between items-baseline text-sm"><span className="opacity-70">Total HT</span><span className="num" data-testid="text-invoice-subtotal">{fcfa(total)}</span></div>
+            <div className="flex justify-between items-baseline text-sm"><span className="opacity-70">TVA ({vatLabel(vatRate)})</span><span className="num" data-testid="text-invoice-vat">{fcfa(vatAmount)}</span></div>
+            <div className="flex justify-between items-baseline border-t border-primary-foreground/20 pt-1.5"><span className="label-s !text-primary-foreground/70">Total TTC</span><span className="num text-xl font-semibold" data-testid="text-invoice-total">{fcfa(total + vatAmount)}</span></div>
           </div>
-          <p className="text-[11px] text-muted-foreground -mt-2">Le total, le montant payé et le statut sont calculés par le serveur.</p>
+          <p className="text-[11px] text-muted-foreground -mt-2">Les prix saisis sont hors taxes. La TVA ({vatLabel(vatRate)}) est calculée par le serveur à la création de la facture{vatRate === 0 ? " — taux 0 %, aucun montant ajouté" : ""}. Modifiable dans Paramètres → TVA.</p>
           <Err msg={error} />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Annuler</Button>
@@ -535,13 +544,13 @@ export function ReceiptDialog({ open, onOpenChange, ws, payment }: Base & { ws: 
 
 /* ---------------- Expense ---------------- */
 export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace }) {
-  const [f, setF] = useState({ label: "", supplier: "", category: "supplies" as ExpenseInputCategory, amount: "", method: "cash" as PaymentInputMethod });
+  const [f, setF] = useState({ label: "", supplier: "", category: "supplies" as ExpenseInputCategory, amount: "", method: "cash" as PaymentInputMethod, vatAmount: "" });
   const [error, setError] = useState("");
   const create = useCreateExpense();
   const refresh = useRefresh();
   const { toast } = useToast();
   useEffect(() => {
-    if (open) { setError(""); setF({ label: "", supplier: "", category: "supplies", amount: "", method: ws.cashSession.isOpen ? "cash" : "bank" }); }
+    if (open) { setError(""); setF({ label: "", supplier: "", category: "supplies", amount: "", method: ws.cashSession.isOpen ? "cash" : "bank", vatAmount: "" }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -550,7 +559,9 @@ export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace
     const a = intOnly(f.amount);
     if (!f.label.trim()) return setError("Indiquez le libellé de la dépense.");
     if (a < 1 || a > 100_000_000) return setError("Montant invalide.");
-    const data: ExpenseInput = { label: f.label.trim(), supplier: f.supplier.trim(), category: f.category, amount: a, method: f.method };
+    const vat = intOnly(f.vatAmount);
+    if (vat < 0 || vat > a) return setError("La TVA déductible ne peut pas dépasser le montant de la dépense.");
+    const data: ExpenseInput = { label: f.label.trim(), supplier: f.supplier.trim(), category: f.category, amount: a, method: f.method, ...(vat > 0 ? { vatAmount: vat } : {}) };
     try {
       await create.mutateAsync({ data });
       await refresh();
@@ -583,6 +594,9 @@ export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace
             </Field>
           </div>
           <Field label="Montant (FCFA)"><input className="field num text-lg h-11" inputMode="numeric" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d]/g, "") })} data-testid="input-expense-amount" /></Field>
+          <Field label="Dont TVA déductible (FCFA)" hint="TVA incluse dans ce montant, récupérable sur la déclaration. Laisser vide si aucune.">
+            <input className="field num h-11" inputMode="numeric" value={f.vatAmount} onChange={(e) => setF({ ...f, vatAmount: e.target.value.replace(/[^\d]/g, "") })} data-testid="input-expense-vat" />
+          </Field>
           <Err msg={error} />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Annuler</Button>

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GetWorkspaceResponse, type AuditLogEntry, type ClinicRole } from "@workspace/api-zod";
+import { DEFAULT_VAT_RATE, normalizeVatRate } from "./vat";
 
 export type ClinicData = Omit<ReturnType<typeof GetWorkspaceResponse.parse>, "isDemo" | "role">;
 export const id = () => randomUUID();
@@ -39,8 +40,15 @@ export function actorLabelFor(data: ClinicData, userId: string | null, isDemo: b
  * membres et journal absents, consentement non renseigné. Appelé à chaque
  * chargement de la clinique, en mémoire ; persisté uniquement lors d'une
  * écriture (withClinic write=true).
+ *
+ * TVA (décision Cap, 21 nov. 2026) : les cliniques créées avant ce réglage
+ * n'ont pas de vatRate — elles prennent le défaut 18 %. Les factures
+ * antérieures à la TVA, elles, ne sont PAS retouchées : leur total reste
+ * HT = TTC (voir `invoiceVat` dans ./vat.ts).
  */
 export function ensureClinicShape(data: ClinicData, ownerUserId: string | null) {
+  if (typeof data.settings.vatRate !== "number") data.settings.vatRate = DEFAULT_VAT_RATE;
+  else data.settings.vatRate = normalizeVatRate(data.settings.vatRate);
   if (!Array.isArray(data.members)) data.members = [];
   if (data.members.length === 0 && ownerUserId) {
     data.members.push({ userId: ownerUserId, name: "", email: "", role: "owner" as ClinicRole });
@@ -61,6 +69,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     phone: "",
     email: "",
     receiptFooter: "Merci de votre confiance. Conservez ce reçu.",
+    vatRate: DEFAULT_VAT_RATE,
     services: [
       { id: "general", name: "Médecine générale", price: 5000 },
       { id: "pediatric", name: "Pédiatrie", price: 7500 },

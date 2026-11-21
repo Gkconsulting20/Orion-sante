@@ -12,6 +12,7 @@
     "cf:preflight": "pnpm --filter @workspace/db exec node ../../scripts/cloudflare/preflight.mjs",
     "cf:smoke": "node scripts/cloudflare/smoke.mjs",
     "cf:deploy:preview:secure": "node scripts/cloudflare/deploy-preview.mjs",
+    "test:vat": "./scripts/node_modules/.bin/tsx --test artifacts/api-server/test/vat.test.ts artifacts/api-server/test/clinic-vat.test.ts",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },
   "private": true,

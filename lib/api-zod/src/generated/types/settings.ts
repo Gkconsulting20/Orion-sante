@@ -21,6 +21,12 @@ export interface Settings {
   email: string;
   /** @maxLength 500 */
   receiptFooter: string;
+  /**
+     * Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.
+     * @minimum 0
+     * @maximum 100
+     */
+  vatRate?: number;
   services: Service[];
   practitioners: string[];
 }

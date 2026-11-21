@@ -16,4 +16,10 @@ export type Invoice = InvoiceInput & {
   status: InvoiceStatus;
   createdAt: string;
   anonymized?: boolean;
+  /** Total hors taxes (somme des lignes) */
+  subtotal?: number;
+  /** Taux de TVA appliqué, en % (ex. 18) */
+  vatRate?: number;
+  /** Montant de la TVA collectée sur cette facture */
+  vatAmount?: number;
 };

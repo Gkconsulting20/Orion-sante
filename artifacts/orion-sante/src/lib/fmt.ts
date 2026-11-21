@@ -1,4 +1,4 @@
-import type { Patient, Visit, VisitInput, Invoice, Payment } from "@workspace/api-client-react";
+import type { Patient, Visit, VisitInput, Invoice, Payment, Settings } from "@workspace/api-client-react";
 
 export const TZ = "Africa/Lome";
 export const LOC = "fr-TG";
@@ -88,6 +88,35 @@ export const CATEGORY: Record<string, string> = {
 };
 
 export const remaining = (inv: Invoice) => Math.max(0, inv.total - inv.paid);
+
+/**
+ * TVA (décision Cap, 21 nov. 2026) — taux de la clinique, défaut 18 %.
+ * Les lignes de facture sont hors taxes ; total TTC = HT + TVA.
+ * Règle miroir du serveur (artifacts/api-server/src/lib/vat.ts) : garder
+ * les deux synchronisées.
+ */
+export const DEFAULT_VAT_RATE = 18;
+export const vatRateOf = (settings: Settings | undefined | null): number => {
+  const r = settings?.vatRate;
+  return typeof r === "number" && Number.isFinite(r) && r >= 0 && r <= 100 ? r : DEFAULT_VAT_RATE;
+};
+/** TVA d'une ligne HT : arrondi(HT × taux / 100). */
+export const vatOn = (subtotal: number, vatRate: number) => Math.round((subtotal * vatRate) / 100);
+/**
+ * Ventilation d'une facture stockée. `legacy: true` = facture antérieure à
+ * la TVA (pas de ventilation) : total = HT = TTC, TVA 0.
+ */
+export function invoiceVat(inv: Invoice): { subtotal: number; vatRate: number | null; vatAmount: number; legacy: boolean } {
+  if (typeof inv.subtotal === "number" && typeof inv.vatAmount === "number" && typeof inv.vatRate === "number") {
+    return { subtotal: inv.subtotal, vatRate: inv.vatRate, vatAmount: inv.vatAmount, legacy: false };
+  }
+  return { subtotal: inv.total, vatRate: null, vatAmount: 0, legacy: true };
+}
+/** TVA déductible d'une dépense (0 si non renseignée). */
+export const expenseVatAmount = (e: { vatAmount?: number }) =>
+  typeof e.vatAmount === "number" && e.vatAmount > 0 ? e.vatAmount : 0;
+/** Libellé d'un taux, sans décimale inutile : 18 %, 10 %, 5,5 %. */
+export const vatLabel = (rate: number) => `${rate.toLocaleString("fr-TG", { maximumFractionDigits: 2 })} %`;
 
 export const visitToInput = (v: Visit): VisitInput => ({
   patientId: v.patientId,

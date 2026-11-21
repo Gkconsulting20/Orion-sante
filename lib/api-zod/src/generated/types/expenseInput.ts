@@ -23,4 +23,10 @@ export interface ExpenseInput {
      */
   amount: number;
   method: ExpenseInputMethod;
+  /**
+     * Dont TVA déductible incluse dans le montant (0 par défaut)
+     * @minimum 0
+     * @maximum 100000000
+     */
+  vatAmount?: number;
 }

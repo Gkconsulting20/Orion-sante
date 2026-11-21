@@ -7,7 +7,7 @@ import { useWorkspace } from "@/hooks/use-clinic";
 import { Empty, ErrorState, InvoiceBadge, PageHeader, PageSkeleton, Stat, Tabs } from "@/components/kit";
 import { InvoiceDialog, PaymentDialog, ReceiptDialog } from "@/components/dialogs";
 import { InvoiceDoc, usePrint } from "@/components/print";
-import { METHOD, fDate, fDateTime, fcfa, fullName, num, patientDisplayName, remaining } from "@/lib/fmt";
+import { METHOD, fDate, fDateTime, fcfa, fullName, invoiceVat, num, patientDisplayName, remaining } from "@/lib/fmt";
 
 type F = "open" | "all" | "paid";
 
@@ -36,6 +36,7 @@ export default function Facturation() {
   const open = ws.invoices.filter((i) => i.status !== "paid");
   const outstanding = open.reduce((s, i) => s + remaining(i), 0);
   const billed = ws.invoices.reduce((s, i) => s + i.total, 0);
+  const billedVat = ws.invoices.reduce((s, i) => s + invoiceVat(i).vatAmount, 0);
   const collected = ws.invoices.reduce((s, i) => s + i.paid, 0);
   const recent = [...ws.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
 
@@ -46,7 +47,7 @@ export default function Facturation() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <Stat label="Reste à recouvrer" value={fcfa(outstanding)} tone="danger" hint={`${open.length} facture(s) ouverte(s)`} testId="stat-outstanding" />
-        <Stat label="Total facturé" value={fcfa(billed)} hint={`${ws.invoices.length} facture(s)`} />
+        <Stat label="Total facturé (TTC)" value={fcfa(billed)} hint={`${ws.invoices.length} facture(s) · HT ${fcfa(billed - billedVat)} · dont TVA ${fcfa(billedVat)}`} />
         <Stat label="Total encaissé" value={fcfa(collected)} tone="lagoon" />
         <Stat label="Taux de recouvrement" value={`${billed ? ((collected / billed) * 100).toLocaleString("fr-TG", { maximumFractionDigits: 1 }) : "0"} %`} tone="saffron" />
       </div>
@@ -70,7 +71,8 @@ export default function Facturation() {
                     <tr className="text-left border-b bg-secondary/50">
                       <th className="label-s px-4 py-2.5">Facture</th>
                       <th className="label-s px-4 py-2.5">Patient</th>
-                      <th className="label-s px-4 py-2.5 text-right hidden md:table-cell">Total</th>
+                      <th className="label-s px-4 py-2.5 text-right hidden md:table-cell">Total TTC</th>
+                      <th className="label-s px-4 py-2.5 text-right hidden md:table-cell">dont TVA</th>
                       <th className="label-s px-4 py-2.5 text-right hidden md:table-cell">Payé</th>
                       <th className="label-s px-4 py-2.5 text-right">Reste</th>
                       <th className="label-s px-4 py-2.5">Statut</th>
@@ -83,6 +85,7 @@ export default function Facturation() {
                         <td className="px-4 py-3"><div className="num text-xs">{i.number}</div><div className="text-xs text-muted-foreground">{fDate(i.createdAt)} · {i.service}</div></td>
                         <td className="px-4 py-3"><Link href={`/patients/${i.patientId}`} className="hover:underline">{patientDisplayName(pOf(i.patientId), i.anonymized)}</Link></td>
                         <td className="px-4 py-3 text-right num hidden md:table-cell">{num(i.total)}</td>
+                        <td className="px-4 py-3 text-right num hidden md:table-cell">{invoiceVat(i).legacy ? "—" : num(invoiceVat(i).vatAmount)}</td>
                         <td className="px-4 py-3 text-right num text-lagoon hidden md:table-cell">{num(i.paid)}</td>
                         <td className={`px-4 py-3 text-right num font-medium ${remaining(i) ? "text-destructive" : "text-muted-foreground"}`}>{num(remaining(i))}</td>
                         <td className="px-4 py-3"><InvoiceBadge status={i.status} /></td>
