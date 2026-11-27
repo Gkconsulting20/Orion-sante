@@ -823,34 +823,39 @@ function SalesTab() {
 function GuideTab() {
   return (
     <div className="panel p-5 md:p-6 rise space-y-5 text-sm max-w-3xl">
-      <h3 className="font-semibold text-base">Comment utiliser cet espace</h3>
+      <h3 className="font-semibold text-base">Ce que permet Orion Santé</h3>
+      <p className="text-muted-foreground">Orion Santé est le logiciel de gestion des cliniques d'ORIONEXA, en français, montants en francs CFA (FCFA). Voici ce qu'une clinique peut faire avec :</p>
       <section>
-        <h4 className="font-semibold mb-1">1. Créer un plan tarifaire</h4>
-        <p className="text-muted-foreground">Onglet « Plans tarifaires » → « Nouveau plan ». Indiquez le prix mensuel en FCFA, la période, les limites (utilisateurs, patients, stockage en Go) et les fonctionnalités. Les prix affichés sont provisoires et modifiables à tout moment ; un changement ne touche pas les abonnements déjà créés.</p>
+        <h4 className="font-semibold mb-1">Patients</h4>
+        <p className="text-muted-foreground">Dossiers patients (identité, téléphone, adresse, antécédents, allergies), fiche complète avec solde dû et historique, recherche, export du dossier (JSON) et suppression avec anonymisation comptable.</p>
       </section>
       <section>
-        <h4 className="font-semibold mb-1">2. Essai gratuit en libre-service</h4>
-        <p className="text-muted-foreground">La clinique crée d'abord son compte (« Créer ma clinique » sur la page d'accueil), puis démarre elle-même son essai gratuit de 30 jours depuis son tableau de bord : une carte lui propose l'essai, elle renseigne le nom de la clinique, son contact et son téléphone, et l'essai démarre immédiatement avec un abonnement d'essai. Un seul essai par clinique, non renouvelable par elle-même ; à la fin, l'accès est bloqué jusqu'à la création d'un abonnement payant (voir § 4). Si la clinique est arrivée par un lien de parrainage /sign-up?ref=…, l'essai est attribué au commercial. Après l'essai, chaque nouvel abonnement payant inclut 2 mois gratuits (voir § 4).</p>
+        <h4 className="font-semibold mb-1">Consultations et rendez-vous</h4>
+        <p className="text-muted-foreground">Enregistrement des consultations (motif, constantes, notes, ordonnance) avec historique par patient ; agenda des rendez-vous avec vue par semaine et rendez-vous du jour sur le tableau de bord.</p>
       </section>
       <section>
-        <h4 className="font-semibold mb-1">3. Inscrire une clinique cliente</h4>
-        <p className="text-muted-foreground">Onglet « Cliniques clientes » → « Nouvelle clinique ». La clinique est inscrite en essai gratuit de 30 jours, avec un abonnement d'essai créé automatiquement. Pour lier la fiche à son compte Orion Santé (et appliquer l'abonnement et les limites), renseignez son identifiant Clerk (tableau de bord Clerk → Users → ID commençant par user_…). Sans cet identifiant, la fiche reste un suivi commercial sans blocage d'accès.</p>
+        <h4 className="font-semibold mb-1">Facturation et paiements</h4>
+        <p className="text-muted-foreground">Factures avec ventilation HT / TVA / TTC, encaissements en espèces ou Mobile Money, statuts (payée, partiellement payée, impayée) et reste à recouvrer. Facture et reçu imprimés avec ventilation HT / TVA / TTC.</p>
       </section>
       <section>
-        <h4 className="font-semibold mb-1">4. Créer un abonnement payant — 2 mois gratuits</h4>
-        <p className="text-muted-foreground">Onglet « Abonnements » : choisissez la clinique, le plan, la date de début et la durée. Chaque nouvel abonnement payant inclut <strong>2 mois gratuits</strong> : le client ne paie rien pendant les 2 premiers mois et la facturation commence au 3e mois — montant = prix × (durée − 2). Exemple : un abonnement Clinique (19 900 FCFA/mois) de 12 mois coûte 19 900 × 10 = 199 000 FCFA. Si la durée est de 2 mois ou moins, le client ne paie rien sur toute la durée. Une vente confirmée est créée automatiquement (montant et commission calculés après les mois gratuits) et la clinique passe en « Actif ». Le paiement du client et la commission du commercial ne sont dus qu'à partir de la date de début de facturation, affichée dans le tableau des abonnements (« Facturation dès le ») et des ventes (« Commission due le »). L'essai en cours est remplacé. Un abonnement expiré (essai ou payant) bloque l'accès de la clinique avec un message explicite ; l'annulation est possible depuis le tableau.</p>
+        <h4 className="font-semibold mb-1">TVA</h4>
+        <p className="text-muted-foreground">Taux de TVA de la clinique : 0 % (exonérée), 18 % (taux normal, défaut) ou taux personnalisé entre 0 et 100 %. La TVA est calculée à la création de chaque facture ; les factures déjà émises ne changent pas. Les dépenses peuvent indiquer un montant « Dont TVA déductible ». Les rapports affichent la TVA collectée, la TVA déductible et la TVA nette à payer (ou le crédit de TVA), avec exports CSV enrichis.</p>
       </section>
       <section>
-        <h4 className="font-semibold mb-1">5. Parrainage et commissions</h4>
-        <p className="text-muted-foreground">Chaque commercial a un lien de parrainage /sign-up?ref=… (onglet « Commerciaux », bouton « Copier le lien »). Quand une clinique s'inscrit par ce lien puis démarre son essai gratuit depuis son tableau de bord, l'essai lui est attribué. La commission par défaut est de 10 % des ventes issues de ses cliniques ; le taux se règle par commercial. La commission est due quand le client paie, donc à partir du début de facturation — après les 2 mois gratuits de l'abonnement. Les ventes sont ventilées par canal dans l'onglet « Ventes » (Commerciaux / Web / Partenaires). Le revenu mensuel (MRR) du tableau de bord ne compte que les abonnements en facturation : une clinique en période gratuite ne contribue pas au MRR, mais reste comptée comme cliente active.</p>
+        <h4 className="font-semibold mb-1">Caisse et dépenses</h4>
+        <p className="text-muted-foreground">Ouverture et fermeture de la caisse, fond de caisse, journal des mouvements d'espèces ; enregistrement des dépenses de la clinique. Un encaissement met à jour la facture, la caisse et les rapports en même temps, sans double comptage.</p>
       </section>
       <section>
-        <h4 className="font-semibold mb-1">6. La TVA des cliniques</h4>
-        <p className="text-muted-foreground">Chaque clinique choisit son taux de TVA dans Paramètres → TVA : 0 % (exonérée), 18 % (taux normal, défaut) ou un taux personnalisé entre 0 et 100 %. Les prix des prestations sont saisis hors taxes ; la TVA est calculée par le serveur à la création de chaque facture (HT / TVA / TTC), et la ventilation apparaît sur la facture et le reçu imprimés. Les factures émises avant le réglage de la TVA ne changent pas (TVA 0). Sur les dépenses, un champ optionnel « Dont TVA déductible » permet d'indiquer la TVA incluse dans le montant. L'onglet « Rapports » affiche la TVA collectée, la TVA déductible et la TVA nette à payer (ou le crédit de TVA si la déductible dépasse la collectée), avec les exports CSV enrichis (colonnes HT, taux, TVA, TTC pour les factures ; « Dont TVA » pour les dépenses).</p>
+        <h4 className="font-semibold mb-1">Rapports</h4>
+        <p className="text-muted-foreground">Recettes et dépenses de la période, répartition des encaissements par mode de paiement, TVA collectée / déductible / nette, graphiques d'activité, exports CSV.</p>
       </section>
       <section>
-        <h4 className="font-semibold mb-1">7. Ce qui n'est pas encore en place</h4>
-        <p className="text-muted-foreground">Paiement en ligne (FedaPay/Stripe), renouvellement automatique des abonnements et courriels (bienvenue, fin d'essai) : les abonnements sont créés manuellement par l'administrateur dans cet espace.</p>
+        <h4 className="font-semibold mb-1">Protection des données et rôles</h4>
+        <p className="text-muted-foreground">Consentement du patient à la création du dossier, jamais coché d'avance. Quatre rôles : Propriétaire, Médecin, Secrétaire, Comptable — la secrétaire et le comptable ne voient pas les informations médicales, les téléphones sont masqués pour le comptable. Journal d'activité (métadonnées seulement, jamais de données médicales).</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Essai et abonnements</h4>
+        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients, 1 Go), un seul par clinique, accès bloqué à l'expiration. Plans provisoires : Solo 9 900 FCFA/mois, Clinique 19 900 FCFA/mois, Réseau 39 900 FCFA/mois. Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois, et la commission du commercial (10 %) n'est due que quand le client paie. Le paiement en ligne n'est pas encore disponible : les abonnements sont créés manuellement par l'administrateur dans cet espace.</p>
       </section>
     </div>
   );
