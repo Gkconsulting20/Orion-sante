@@ -119,7 +119,7 @@ export function initialPlatformData(): PlatformData {
   const start = today();
   const plans: PlatformPlan[] = [
     { id: "plan-trial", name: "Essai gratuit", priceMonthly: 0, periodMonths: 1, maxUsers: 2, maxPatients: 50, maxStorageGb: 1, features: "30 jours d'essai · 2 utilisateurs · 50 patients · 1 Go", active: true },
-    { id: "plan-solo", name: "Solo", priceMonthly: 9900, periodMonths: 1, maxUsers: 3, maxPatients: 200, maxStorageGb: 5, features: "1 praticien · 200 patients · 5 Go", active: true },
+    { id: "plan-solo", name: "Solo", priceMonthly: 9900, periodMonths: 1, maxUsers: 3, maxPatients: 200, maxStorageGb: 5, features: "3 utilisateurs · 200 patients · 5 Go", active: true },
     { id: "plan-clinique", name: "Clinique", priceMonthly: 19900, periodMonths: 1, maxUsers: 10, maxPatients: 1000, maxStorageGb: 20, features: "10 utilisateurs · 1 000 patients · 20 Go", active: true },
     { id: "plan-reseau", name: "Réseau", priceMonthly: 39900, periodMonths: 1, maxUsers: 30, maxPatients: 5000, maxStorageGb: 100, features: "30 utilisateurs · 5 000 patients · 100 Go", active: true },
   ];

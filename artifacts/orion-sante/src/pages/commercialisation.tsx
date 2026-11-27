@@ -845,7 +845,11 @@ function GuideTab() {
         <p className="text-muted-foreground">Chaque commercial a un lien de parrainage /sign-up?ref=… (onglet « Commerciaux », bouton « Copier le lien »). Quand une clinique s'inscrit par ce lien puis démarre son essai gratuit depuis son tableau de bord, l'essai lui est attribué. La commission par défaut est de 10 % des ventes issues de ses cliniques ; le taux se règle par commercial. La commission est due quand le client paie, donc à partir du début de facturation — après les 2 mois gratuits de l'abonnement. Les ventes sont ventilées par canal dans l'onglet « Ventes » (Commerciaux / Web / Partenaires). Le revenu mensuel (MRR) du tableau de bord ne compte que les abonnements en facturation : une clinique en période gratuite ne contribue pas au MRR, mais reste comptée comme cliente active.</p>
       </section>
       <section>
-        <h4 className="font-semibold mb-1">6. Ce qui n'est pas encore en place</h4>
+        <h4 className="font-semibold mb-1">6. La TVA des cliniques</h4>
+        <p className="text-muted-foreground">Chaque clinique choisit son taux de TVA dans Paramètres → TVA : 0 % (exonérée), 18 % (taux normal, défaut) ou un taux personnalisé entre 0 et 100 %. Les prix des prestations sont saisis hors taxes ; la TVA est calculée par le serveur à la création de chaque facture (HT / TVA / TTC), et la ventilation apparaît sur la facture et le reçu imprimés. Les factures émises avant le réglage de la TVA ne changent pas (TVA 0). Sur les dépenses, un champ optionnel « Dont TVA déductible » permet d'indiquer la TVA incluse dans le montant. L'onglet « Rapports » affiche la TVA collectée, la TVA déductible et la TVA nette à payer (ou le crédit de TVA si la déductible dépasse la collectée), avec les exports CSV enrichis (colonnes HT, taux, TVA, TTC pour les factures ; « Dont TVA » pour les dépenses).</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">7. Ce qui n'est pas encore en place</h4>
         <p className="text-muted-foreground">Paiement en ligne (FedaPay/Stripe), renouvellement automatique des abonnements et courriels (bienvenue, fin d'essai) : les abonnements sont créés manuellement par l'administrateur dans cet espace.</p>
       </section>
     </div>
