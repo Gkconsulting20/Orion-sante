@@ -111,7 +111,8 @@ export function clinicPlan(platform: PlatformData | null, owner: string): Platfo
 /**
  * Données commerciales fictives de démonstration (code seulement, jamais
  * écrites en base par le seed lui-même : la ligne est créée à la première
- * visite de l'espace Commercialisation). Prix provisoires, modifiables
+ * visite de l'espace Commercialisation). Prix validés par ORIONEXA le
+ * 27 novembre 2026 (Clinique 9 900, Réseau 29 900 FCFA/mois), modifiables
  * dans l'interface par l'administrateur.
  */
 export function initialPlatformData(): PlatformData {
@@ -119,23 +120,22 @@ export function initialPlatformData(): PlatformData {
   const start = today();
   const plans: PlatformPlan[] = [
     { id: "plan-trial", name: "Essai gratuit", priceMonthly: 0, periodMonths: 1, maxUsers: 2, maxPatients: 50, maxStorageGb: 1, features: "30 jours d'essai · 2 utilisateurs · 50 patients · 1 Go", active: true },
-    { id: "plan-solo", name: "Solo", priceMonthly: 9900, periodMonths: 1, maxUsers: 3, maxPatients: 200, maxStorageGb: 5, features: "3 utilisateurs · 200 patients · 5 Go", active: true },
-    { id: "plan-clinique", name: "Clinique", priceMonthly: 19900, periodMonths: 1, maxUsers: 10, maxPatients: 1000, maxStorageGb: 20, features: "10 utilisateurs · 1 000 patients · 20 Go", active: true },
-    { id: "plan-reseau", name: "Réseau", priceMonthly: 39900, periodMonths: 1, maxUsers: 30, maxPatients: 5000, maxStorageGb: 100, features: "30 utilisateurs · 5 000 patients · 100 Go", active: true },
+    { id: "plan-clinique", name: "Clinique", priceMonthly: 9900, periodMonths: 1, maxUsers: 10, maxPatients: 1000, maxStorageGb: 20, features: "10 utilisateurs · 1 000 patients · 20 Go", active: true },
+    { id: "plan-reseau", name: "Réseau", priceMonthly: 29900, periodMonths: 1, maxUsers: 30, maxPatients: 5000, maxStorageGb: 100, features: "30 utilisateurs · 5 000 patients · 100 Go", active: true },
   ];
   const salespeople: PlatformSalesperson[] = [
     { id: "sp-1", firstName: "Kossi", lastName: "Agbeko", email: "kossi.agbeko@example.tg", phone: "+228 90 11 22 33", region: "Maritime", commissionRate: 10, monthlyGoal: 500000, active: true },
   ];
   const clients: PlatformClient[] = [
     { id: "cl-1", clinicName: "Clinique Sainte-Marie (fictif)", contactName: "Afi Mensah", email: "contact@sainte-marie.example.tg", phone: "+228 90 44 55 66", status: "trial", source: "web", commercialId: "", ownerId: "", planId: "plan-trial", planAmount: 0, createdAt, lastLoginAt: "" },
-    { id: "cl-2", clinicName: "Clinique Espoir (fictif)", contactName: "Kossi Lawson", email: "contact@espoir.example.tg", phone: "+228 90 77 88 99", status: "active", source: "commercial", commercialId: "sp-1", ownerId: "", planId: "plan-clinique", planAmount: 19900, createdAt, lastLoginAt: "" },
+    { id: "cl-2", clinicName: "Clinique Espoir (fictif)", contactName: "Kossi Lawson", email: "contact@espoir.example.tg", phone: "+228 90 77 88 99", status: "active", source: "commercial", commercialId: "sp-1", ownerId: "", planId: "plan-clinique", planAmount: 9900, createdAt, lastLoginAt: "" },
   ];
   const subscriptions: PlatformSubscription[] = [
     { id: "sub-1", clientId: "cl-1", planId: "plan-trial", startDate: start, durationMonths: 1, endDate: addMonths(start, 1), status: "active", amount: 0, commission: 0, freeMonths: 0, billingStartDate: start },
-    { id: "sub-2", clientId: "cl-2", planId: "plan-clinique", startDate: start, durationMonths: 12, endDate: addMonths(start, 12), status: "active", amount: 19900 * 10, commission: 19900 * 10 * 0.1, freeMonths: FREE_MONTHS_ON_SUBSCRIPTION, billingStartDate: addMonths(start, FREE_MONTHS_ON_SUBSCRIPTION) },
+    { id: "sub-2", clientId: "cl-2", planId: "plan-clinique", startDate: start, durationMonths: 12, endDate: addMonths(start, 12), status: "active", amount: 9900 * 10, commission: 9900 * 10 * 0.1, freeMonths: FREE_MONTHS_ON_SUBSCRIPTION, billingStartDate: addMonths(start, FREE_MONTHS_ON_SUBSCRIPTION) },
   ];
   const sales: PlatformSale[] = [
-    { id: "sale-1", clientId: "cl-2", commercialId: "sp-1", source: "commercial", amount: 19900 * 10, commission: 19900 * 10 * 0.1, status: "confirmée", createdAt, label: "Abonnement Clinique — 12 mois (2 mois gratuits)", commissionDueDate: addMonths(start, FREE_MONTHS_ON_SUBSCRIPTION) },
+    { id: "sale-1", clientId: "cl-2", commercialId: "sp-1", source: "commercial", amount: 9900 * 10, commission: 9900 * 10 * 0.1, status: "confirmée", createdAt, label: "Abonnement Clinique — 12 mois (2 mois gratuits)", commissionDueDate: addMonths(start, FREE_MONTHS_ON_SUBSCRIPTION) },
   ];
   return {
     plans,
@@ -147,4 +147,44 @@ export function initialPlatformData(): PlatformData {
       { id: id(), createdAt, actorId: "admin", actorLabel: "Administration ORIONEXA", action: "client.create", entity: "client", recordId: "cl-2", detail: "Clinique Espoir (fictif) inscrite" },
     ],
   };
+}
+
+/**
+ * Fusion des plans (décision ORIONEXA, 27 nov. 2026) : le plan Solo
+ * disparaît, Clinique passe à 9 900 FCFA/mois (10 utilisateurs,
+ * 1 000 patients, 20 Go) et Réseau à 29 900 FCFA/mois. La ligne plateforme
+ * existante en base n'est pas réécrite par le seed (insertion seulement si
+ * absente), donc cette migration aligne les plans déjà stockés au premier
+ * accès après le déploiement. Idempotente : ne fait rien une fois appliquée.
+ * Ne touche qu'aux plans (jamais aux clients, abonnements, ventes, essais
+ * ni à la démo) et conserve les plans créés par l'administrateur.
+ */
+export function migrateLegacyPlans(data: PlatformData): boolean {
+  let changed = false;
+  const before = data.plans.length;
+  data.plans = data.plans.filter((p) => p.id !== "plan-solo");
+  if (data.plans.length !== before) changed = true;
+  for (const plan of data.plans) {
+    if (plan.id === "plan-clinique") {
+      if (plan.priceMonthly !== 9900 || plan.maxUsers !== 10 || plan.maxPatients !== 1000 || plan.maxStorageGb !== 20) {
+        plan.priceMonthly = 9900;
+        plan.maxUsers = 10;
+        plan.maxPatients = 1000;
+        plan.maxStorageGb = 20;
+        plan.features = "10 utilisateurs · 1 000 patients · 20 Go";
+        changed = true;
+      }
+    }
+    if (plan.id === "plan-reseau") {
+      if (plan.priceMonthly !== 29900 || plan.maxUsers !== 30 || plan.maxPatients !== 5000 || plan.maxStorageGb !== 100) {
+        plan.priceMonthly = 29900;
+        plan.maxUsers = 30;
+        plan.maxPatients = 5000;
+        plan.maxStorageGb = 100;
+        plan.features = "30 utilisateurs · 5 000 patients · 100 Go";
+        changed = true;
+      }
+    }
+  }
+  return changed;
 }

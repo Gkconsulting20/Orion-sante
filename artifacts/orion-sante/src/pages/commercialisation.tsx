@@ -476,14 +476,14 @@ function PlansTab() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<PlatformPlan | null>(null);
   const [err, setErr] = useState("");
-  const [f, setF] = useState({ name: "", priceMonthly: "9900", periodMonths: "1", maxUsers: "3", maxPatients: "200", maxStorageGb: "5", features: "", active: true });
+  const [f, setF] = useState({ name: "", priceMonthly: "9900", periodMonths: "1", maxUsers: "10", maxPatients: "1000", maxStorageGb: "20", features: "", active: true });
 
   if (isLoading) return <PageSkeleton />;
   if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   function startNew() {
     setEditing(null);
-    setF({ name: "", priceMonthly: "9900", periodMonths: "1", maxUsers: "3", maxPatients: "200", maxStorageGb: "5", features: "", active: true });
+    setF({ name: "", priceMonthly: "9900", periodMonths: "1", maxUsers: "10", maxPatients: "1000", maxStorageGb: "20", features: "", active: true });
     setErr("");
     setOpen(true);
   }
@@ -855,7 +855,7 @@ function GuideTab() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">Essai et abonnements</h4>
-        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients, 1 Go), un seul par clinique, accès bloqué à l'expiration. Plans provisoires : Solo 9 900 FCFA/mois, Clinique 19 900 FCFA/mois, Réseau 39 900 FCFA/mois. Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois, et la commission du commercial (10 %) n'est due que quand le client paie. Le paiement en ligne n'est pas encore disponible : les abonnements sont créés manuellement par l'administrateur dans cet espace.</p>
+        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients, 1 Go), un seul par clinique, accès bloqué à l'expiration. Plans : Clinique 9 900 FCFA/mois (10 utilisateurs, 1 000 patients, 20 Go), Réseau 29 900 FCFA/mois (30 utilisateurs, 5 000 patients, 100 Go). Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois, et la commission du commercial (10 %) n'est due que quand le client paie. Le paiement en ligne n'est pas encore disponible : les abonnements sont créés manuellement par l'administrateur dans cet espace.</p>
       </section>
     </div>
   );

@@ -21,7 +21,7 @@ import {
   type PlatformClient,
 } from "@workspace/api-zod";
 import { id, now, today } from "../lib/clinic-data";
-import { PLATFORM_OWNER, initialPlatformData, platformAudit, addMonths, daysUntil, effectiveSubscriptionStatus, isPaidSubscription, billingStartDateOf, paidMonthsOf, FREE_MONTHS_ON_SUBSCRIPTION, type PlatformData } from "../lib/platform-data";
+import { PLATFORM_OWNER, initialPlatformData, migrateLegacyPlans, platformAudit, addMonths, daysUntil, effectiveSubscriptionStatus, isPaidSubscription, billingStartDateOf, paidMonthsOf, FREE_MONTHS_ON_SUBSCRIPTION, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 import { isPlatformAdmin } from "./clinic";
 
@@ -52,8 +52,11 @@ async function withPlatform<T>(write: boolean, action: (data: PlatformData) => T
     const [row] = await tx.select().from(clinicsTable).where(eq(clinicsTable.owner, PLATFORM_OWNER)).for("update");
     if (!row) throw new Error("Platform initialization failed");
     const data = row.data as PlatformData;
+    // Fusion des plans du 27 nov. 2026 : aligne une ligne existante (le seed
+    // ne réécrit pas une ligne déjà présente). Persistée dès ce premier accès.
+    const migrated = migrateLegacyPlans(data);
     const result = action(data);
-    if (write) await tx.update(clinicsTable).set({ data, updatedAt: new Date() }).where(eq(clinicsTable.owner, PLATFORM_OWNER));
+    if (write || migrated) await tx.update(clinicsTable).set({ data, updatedAt: new Date() }).where(eq(clinicsTable.owner, PLATFORM_OWNER));
     return result;
   });
 }
