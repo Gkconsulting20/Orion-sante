@@ -24,6 +24,7 @@ import Parametres from "@/pages/parametres";
 import Journal from "@/pages/journal";
 import Utilisateurs from "@/pages/utilisateurs";
 import Commercialisation from "@/pages/commercialisation";
+import GuidePage from "@/pages/guide";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_USE_CONFIGURED_KEY === "true"
   ? import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
@@ -111,7 +112,8 @@ function AuthLayout({ children }: { children: ReactNode }) {
       </div>
       <div className="flex flex-col items-center justify-center bg-background px-4 py-10">
         {children}
-        <Link href="/" className="text-sm text-muted-foreground hover:text-foreground mt-6" data-testid="link-back-demo">Retour à la démonstration</Link>
+        <Link href="/guide" className="text-sm text-muted-foreground hover:text-foreground mt-6" data-testid="link-public-guide">Voir le guide et les forfaits</Link>
+        <Link href="/" className="text-sm text-muted-foreground hover:text-foreground mt-2" data-testid="link-back-demo">Retour à la démonstration</Link>
       </div>
     </div>
   );
@@ -168,11 +170,12 @@ function AppRoutes() {
   useEffect(() => {
     captureTrialRef();
   }, [loc]);
-  if (loc.startsWith("/sign-in") || loc.startsWith("/sign-up")) {
+  if (loc.startsWith("/sign-in") || loc.startsWith("/sign-up") || loc === "/guide" || loc.startsWith("/guide/")) {
     return (
       <Switch>
         <Route path="/sign-in/*?" component={SignInPage} />
         <Route path="/sign-up/*?" component={SignUpPage} />
+        <Route path="/guide" component={GuidePage} />
       </Switch>
     );
   }

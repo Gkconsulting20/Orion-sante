@@ -1,0 +1,79 @@
+import { Link } from "wouter";
+
+/**
+ * Guide public d'Orion Santé (guide + forfaits) — page SANS connexion.
+ *
+ * Contenu statique uniquement : aucun appel API, aucune route
+ * /api/platform/*, aucune session Clerk. Les prix sont en dur, comme dans
+ * le guide de l'espace admin. La gestion commerciale (tableau de bord,
+ * cliniques, commerciaux, plans, abonnements, ventes) reste dans
+ * /commercialisation, réservée à l'administration de la plateforme.
+ * Décision Cap, 27 nov. 2026 : guide de démarrage + forfaits = EN LIGNE.
+ */
+export function GuideContent() {
+  return (
+    <div className="panel p-5 md:p-6 rise space-y-5 text-sm max-w-3xl">
+      <h3 className="font-semibold text-base">Ce que permet Orion Santé</h3>
+      <p className="text-muted-foreground">Orion Santé est le logiciel de gestion des cliniques d'ORIONEXA, en français, montants en francs CFA (FCFA). Voici ce qu'une clinique peut faire avec :</p>
+      <section>
+        <h4 className="font-semibold mb-1">Patients</h4>
+        <p className="text-muted-foreground">Dossiers patients (identité, téléphone, adresse, antécédents, allergies), fiche complète avec solde dû et historique, recherche, export du dossier (JSON) et suppression avec anonymisation comptable.</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Consultations et rendez-vous</h4>
+        <p className="text-muted-foreground">Enregistrement des consultations (motif, constantes, notes, ordonnance) avec historique par patient ; agenda des rendez-vous avec vue par semaine et rendez-vous du jour sur le tableau de bord.</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Facturation et paiements</h4>
+        <p className="text-muted-foreground">Factures avec ventilation HT / TVA / TTC, encaissements en espèces ou Mobile Money, statuts (payée, partiellement payée, impayée) et reste à recouvrer. Facture et reçu imprimés avec ventilation HT / TVA / TTC.</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">TVA</h4>
+        <p className="text-muted-foreground">Taux de TVA de la clinique : 0 % (exonérée), 18 % (taux normal, défaut) ou taux personnalisé entre 0 et 100 %. La TVA est calculée à la création de chaque facture ; les factures déjà émises ne changent pas. Les dépenses peuvent indiquer un montant « Dont TVA déductible ». Les rapports affichent la TVA collectée, la TVA déductible et la TVA nette à payer (ou le crédit de TVA), avec exports CSV enrichis.</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Caisse et dépenses</h4>
+        <p className="text-muted-foreground">Ouverture et fermeture de la caisse, fond de caisse, journal des mouvements d'espèces ; enregistrement des dépenses de la clinique. Un encaissement met à jour la facture, la caisse et les rapports en même temps, sans double comptage.</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Rapports</h4>
+        <p className="text-muted-foreground">Recettes et dépenses de la période, répartition des encaissements par mode de paiement, TVA collectée / déductible / nette, graphiques d'activité, exports CSV.</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Protection des données et rôles</h4>
+        <p className="text-muted-foreground">Consentement du patient à la création du dossier, jamais coché d'avance. Quatre rôles : Propriétaire, Médecin, Secrétaire, Comptable — la secrétaire et le comptable ne voient pas les informations médicales, les téléphones sont masqués pour le comptable. Journal d'activité (métadonnées seulement, jamais de données médicales).</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Essai et abonnements</h4>
+        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients, 1 Go), un seul par clinique, accès bloqué à l'expiration. Plans : Clinique 9 900 FCFA/mois (10 utilisateurs, 1 000 patients, 20 Go), Réseau 29 900 FCFA/mois (30 utilisateurs, 5 000 patients, 100 Go). Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois, et la commission du commercial (10 %) n'est due que quand le client paie. Le paiement en ligne n'est pas encore disponible : les abonnements sont créés manuellement par l'administrateur dans cet espace.</p>
+      </section>
+    </div>
+  );
+}
+
+export default function GuidePage() {
+  return (
+    <div className="min-h-[100dvh] bg-background">
+      <header className="border-b">
+        <div className="mx-auto max-w-3xl px-4 py-4 flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-3">
+            <img src="/logo-mark.png" alt="Orion Santé" className="size-10 rounded-xl bg-white object-contain border" />
+            <span className="font-display font-semibold text-lg">Orion Santé</span>
+          </Link>
+          <div className="flex items-center gap-3 text-sm">
+            <Link href="/sign-in" className="text-muted-foreground hover:text-foreground">Connexion</Link>
+            <Link href="/sign-up" className="rounded-lg bg-primary text-primary-foreground font-semibold px-3 py-2 hover:opacity-90">Créer ma clinique</Link>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-8 space-y-5">
+        <GuideContent />
+        <div className="panel p-5 rise flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+          <p className="text-sm text-muted-foreground">Essai gratuit de 30 jours, sans paiement en ligne pour le moment.</p>
+          <Link href="/sign-up" className="rounded-lg bg-primary text-primary-foreground font-semibold px-4 py-2.5 text-sm text-center hover:opacity-90">Démarrer l'essai gratuit</Link>
+        </div>
+        <p className="text-xs text-muted-foreground text-center">Orion Santé · ORIONEXA · Lomé</p>
+      </main>
+    </div>
+  );
+}
