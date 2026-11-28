@@ -21,7 +21,7 @@ import {
   type PlatformClient,
 } from "@workspace/api-zod";
 import { id, now, today } from "../lib/clinic-data";
-import { PLATFORM_OWNER, initialPlatformData, migrateLegacyPlans, platformAudit, addMonths, daysUntil, effectiveSubscriptionStatus, isPaidSubscription, billingStartDateOf, paidMonthsOf, FREE_MONTHS_ON_SUBSCRIPTION, type PlatformData } from "../lib/platform-data";
+import { PLATFORM_OWNER, initialPlatformData, migrateLegacyPlans, platformAudit, addMonths, daysUntil, effectiveSubscriptionStatus, isPaidSubscription, billingStartDateOf, paidMonthsOf, trialStatusFor, FREE_MONTHS_ON_SUBSCRIPTION, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 import { isPlatformAdmin } from "./clinic";
 
@@ -47,6 +47,23 @@ router.use((req, res, next) => {
 });
 
 async function withPlatform<T>(write: boolean, action: (data: PlatformData) => T): Promise<T> {
+  // Lecture : une seule requête SELECT ; la ligne n'est créée (INSERT) que
+  // si elle n'existe pas encore. Avant : INSERT systématique + SELECT dans
+  // une transaction verrouillée, soit 2 allers-retours base à chaque lecture.
+  // La migration des plans, si elle s'applique, reste une seule requête UPDATE.
+  if (!write) {
+    let [row] = await db.select().from(clinicsTable).where(eq(clinicsTable.owner, PLATFORM_OWNER));
+    if (!row) {
+      await db.insert(clinicsTable).values({ owner: PLATFORM_OWNER, data: initialPlatformData() }).onConflictDoNothing();
+      [row] = await db.select().from(clinicsTable).where(eq(clinicsTable.owner, PLATFORM_OWNER));
+    }
+    if (!row) throw new Error("Platform initialization failed");
+    const data = row.data as PlatformData;
+    if (migrateLegacyPlans(data)) {
+      await db.update(clinicsTable).set({ data, updatedAt: new Date() }).where(eq(clinicsTable.owner, PLATFORM_OWNER));
+    }
+    return action(data);
+  }
   await db.insert(clinicsTable).values({ owner: PLATFORM_OWNER, data: initialPlatformData() }).onConflictDoNothing();
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(clinicsTable).where(eq(clinicsTable.owner, PLATFORM_OWNER)).for("update");
@@ -84,36 +101,8 @@ router.get("/platform/me", (req, res): void => {
 // connectée peut connaître l'état de son essai et le démarrer elle-même.
 // Elles sont déclarées avant `router.use("/platform", requireAdmin)`.
 // La démo (sans session Clerk) reçoit 401 : aucun essai en mode anonyme.
-
-/**
- * État de l'essai gratuit d'une clinique (par son identifiant de compte
- * `user:<id Clerk>`) : pas d'essai, essai actif, essai expiré ou essai
- * converti en abonnement payant.
- */
-function trialStatusFor(data: PlatformData, owner: string) {
-  const none = { status: "none" as const, daysLeft: 0, endDate: "", planName: "" };
-  const client = data.clients.find((c) => c.ownerId === owner);
-  if (!client) return none;
-  // Un abonnement payant actif signifie que l'essai a été converti.
-  // (Détection par le plan, pas par le montant : un abonnement payant de
-  // 2 mois seulement a un montant de 0 FCFA à cause des 2 mois gratuits.)
-  const paid = data.subscriptions.find(
-    (s) => s.clientId === client.id && effectiveSubscriptionStatus(s) === "active" && isPaidSubscription(data, s),
-  );
-  if (paid) {
-    const plan = data.plans.find((p) => p.id === paid.planId);
-    return { status: "converted" as const, daysLeft: Math.max(0, daysUntil(paid.endDate)), endDate: paid.endDate, planName: plan?.name ?? "" };
-  }
-  const trial = data.subscriptions.find((s) => s.clientId === client.id && !isPaidSubscription(data, s));
-  if (!trial) return none;
-  const plan = data.plans.find((p) => p.id === trial.planId);
-  const planName = plan?.name ?? "Essai gratuit";
-  if (effectiveSubscriptionStatus(trial) === "expired" || trial.status !== "active") {
-    // Essai expiré, ou annulé (remplacé ou retiré) sans abonnement payant : essai consommé.
-    return { status: "expired" as const, daysLeft: 0, endDate: trial.endDate, planName };
-  }
-  return { status: "active" as const, daysLeft: Math.max(0, daysUntil(trial.endDate)), endDate: trial.endDate, planName };
-}
+// L'état de l'essai est aussi renvoyé dans /workspace (trialStatusFor, dans
+// lib/platform-data.ts) pour éviter un appel séparé au chargement.
 
 router.get("/platform/trial/status", handler(async (req, res) => {
   const userId = getAuth(req).userId;

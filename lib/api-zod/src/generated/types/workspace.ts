@@ -8,6 +8,7 @@
 import type { Activity } from './activity';
 import type { AuditLogEntry } from './auditLogEntry';
 import type { CashSession } from './cashSession';
+import type { Dashboard } from './dashboard';
 import type { Expense } from './expense';
 import type { Invoice } from './invoice';
 import type { Member } from './member';
@@ -15,6 +16,7 @@ import type { Patient } from './patient';
 import type { Payment } from './payment';
 import type { PlatformPlan } from './platformPlan';
 import type { Settings } from './settings';
+import type { TrialStatus } from './trialStatus';
 import type { Visit } from './visit';
 
 export interface Workspace {
@@ -31,4 +33,6 @@ export interface Workspace {
   members: Member[];
   auditLog: AuditLogEntry[];
   plan?: PlatformPlan;
+  dashboard?: Dashboard;
+  trialStatus?: TrialStatus;
 }

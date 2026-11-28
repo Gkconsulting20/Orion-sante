@@ -686,6 +686,12 @@ components:
           type: array
           items: { $ref: "#/components/schemas/AuditLogEntry" }
         plan: { $ref: "#/components/schemas/PlatformPlan" }
+        # Agrégats du tableau de bord, calculés sur la même ligne clinique :
+        # le tableau de bord n'a plus besoin d'un second appel /dashboard.
+        dashboard: { $ref: "#/components/schemas/Dashboard" }
+        # État de l'essai gratuit de la clinique connectée (absent en démo) :
+        # évite l'appel /platform/trial/status au chargement du tableau de bord.
+        trialStatus: { $ref: "#/components/schemas/TrialStatus" }
     RevenuePoint:
       type: object
       required: [date, receipts, expenses]

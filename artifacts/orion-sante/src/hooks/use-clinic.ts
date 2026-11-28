@@ -1,12 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetWorkspace,
-  useGetDashboard,
   useGetPlatformMe,
   useGetPlatformTrialStatus,
   useStartPlatformTrial,
   getGetWorkspaceQueryKey,
-  getGetDashboardQueryKey,
   getGetPlatformMeQueryKey,
   getGetPlatformTrialStatusQueryKey,
   getGetPlatformDashboardQueryKey,
@@ -33,21 +31,11 @@ export function useWorkspace() {
   });
 }
 
-export function useDashboard() {
-  return useGetDashboard({
-    query: {
-      queryKey: getGetDashboardQueryKey(),
-      staleTime: 15_000,
-      retry: 1,
-      refetchInterval: (q) => (q.state.dataUpdateCount < MAX_POLLS ? 60_000 : false),
-    },
-  });
-}
-
 /**
- * État de l'essai gratuit de la clinique connectée. À n'appeler que pour un
- * utilisateur connecté (`enabled: !!userId`) : en mode démo (anonyme),
- * l'API renvoie 401 et rien ne s'affiche.
+ * État de l'essai gratuit de la clinique connectée. N'est plus appelé au
+ * chargement (l'état arrive dans /workspace) : repli uniquement quand
+ * /workspace échoue (essai expiré → 403). En mode démo (anonyme), la
+ * requête est désactivée et rien ne s'affiche.
  */
 export function useTrialStatus(enabled: boolean) {
   return useGetPlatformTrialStatus({
@@ -60,10 +48,10 @@ export function useTrialStatus(enabled: boolean) {
   });
 }
 
-/** Invalide l'état de l'essai (après son démarrage). */
+/** Invalide l'état de l'essai (après son démarrage) : il arrive désormais dans /workspace. */
 export function useRefreshTrial() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: getGetPlatformTrialStatusQueryKey() });
+  return () => qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
 }
 
 export function useRefresh() {
@@ -71,7 +59,6 @@ export function useRefresh() {
   return () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() }),
-      qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }),
     ]);
 }
 

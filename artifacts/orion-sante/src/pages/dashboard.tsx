@@ -1,22 +1,23 @@
 import { useMemo } from "react";
 import { Link } from "wouter";
-import { Show, useAuth } from "@clerk/react";
+import { Show } from "@clerk/react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, Clock, Activity as ActivityIcon, Receipt, LogIn } from "lucide-react";
-import { useDashboard, useTrialStatus, useWorkspace } from "@/hooks/use-clinic";
+import { useTrialStatus, useWorkspace } from "@/hooks/use-clinic";
 import { Empty, ErrorState, PageHeader, PageSkeleton, Stat, VisitBadge } from "@/components/kit";
 import { TrialBanner, TrialExpiredPanel, TrialStartCard } from "@/components/trial";
 import { fDate, fTime, fcfa, fullName, num, remaining, todayKey, dayKey, fDateTime } from "@/lib/fmt";
 
 export default function Dashboard() {
-  const dash = useDashboard();
   const wsq = useWorkspace();
-  const { userId } = useAuth();
-  // État de l'essai gratuit : actif uniquement pour une clinique connectée.
-  // En mode démo (anonyme), la requête est désactivée et rien ne s'affiche.
-  const trial = useTrialStatus(!!userId);
+  // Agrégats et état de l'essai : renvoyés par /workspace (un seul appel au
+  // chargement). L'état de l'essai n'est interrogé séparément que si
+  // /workspace échoue : essai expiré → 403, et c'est ce second appel, non
+  // bloqué, qui confirme l'expiration et affiche le panneau dédié.
+  const trialFallback = useTrialStatus(wsq.isError);
   const ws = wsq.data;
-  const d = dash.data;
+  const d = ws?.dashboard;
+  const trial = ws?.trialStatus ?? trialFallback.data;
 
   const queue = useMemo(() => {
     if (!ws) return [];
@@ -27,14 +28,14 @@ export default function Dashboard() {
   }, [ws]);
   const unpaid = useMemo(() => (ws ? ws.invoices.filter((i) => i.status !== "paid").sort((a, b) => remaining(b) - remaining(a)).slice(0, 5) : []), [ws]);
 
-  if (dash.isLoading || wsq.isLoading) return <PageSkeleton />;
-  if (dash.error || wsq.error || !d || !ws) {
+  if (wsq.isLoading) return <PageSkeleton />;
+  if (wsq.error || !d || !ws) {
     // Essai expiré : l'API bloque l'accès (403) ; on affiche le message
     // de blocage au lieu de l'erreur générique. On attend d'abord que
     // l'état de l'essai soit connu.
-    if (trial.isLoading) return <PageSkeleton />;
-    if (trial.data?.status === "expired") return <TrialExpiredPanel />;
-    return <ErrorState error={dash.error || wsq.error} onRetry={() => { dash.refetch(); wsq.refetch(); }} />;
+    if (trialFallback.isLoading) return <PageSkeleton />;
+    if (trial?.status === "expired") return <TrialExpiredPanel />;
+    return <ErrorState error={wsq.error} onRetry={() => { wsq.refetch(); }} />;
   }
 
   const pName = (id: string) => fullName(ws.patients.find((p) => p.id === id));
@@ -65,9 +66,9 @@ export default function Dashboard() {
 
       {/* Essai gratuit : carte de démarrage, bandeau de suivi ou blocage.
           Rien en mode démo (anonyme) ni pour une clinique déjà abonnée. */}
-      {!ws.isDemo && trial.data?.status === "active" && <TrialBanner status={trial.data} />}
-      {!ws.isDemo && trial.data?.status === "none" && <TrialStartCard defaultClinicName={ws.settings.clinicName} />}
-      {!ws.isDemo && trial.data?.status === "expired" && <TrialExpiredPanel />}
+      {!ws.isDemo && trial?.status === "active" && <TrialBanner status={trial} />}
+      {!ws.isDemo && trial?.status === "none" && <TrialStartCard defaultClinicName={ws.settings.clinicName} />}
+      {!ws.isDemo && trial?.status === "expired" && <TrialExpiredPanel />}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
         <Stat label="Encaissé aujourd'hui" value={fcfa(d.receiptsToday)} tone="lagoon" testId="stat-receipts-today" className="rise-1" />

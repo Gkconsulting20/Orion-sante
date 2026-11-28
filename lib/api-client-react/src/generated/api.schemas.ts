@@ -355,22 +355,6 @@ export interface PlatformPlan {
   active: boolean;
 }
 
-export interface Workspace {
-  isDemo: boolean;
-  role: string;
-  patients: Patient[];
-  visits: Visit[];
-  invoices: Invoice[];
-  payments: Payment[];
-  expenses: Expense[];
-  settings: Settings;
-  cashSession: CashSession;
-  activity: Activity[];
-  members: Member[];
-  auditLog: AuditLogEntry[];
-  plan?: PlatformPlan;
-}
-
 export interface RevenuePoint {
   date: string;
   receipts: number;
@@ -394,6 +378,42 @@ export interface Dashboard {
   expensesMonth: number;
   revenue: RevenuePoint[];
   services: ServiceTotal[];
+}
+
+export type TrialStatusStatus = typeof TrialStatusStatus[keyof typeof TrialStatusStatus];
+
+
+export const TrialStatusStatus = {
+  none: 'none',
+  active: 'active',
+  expired: 'expired',
+  converted: 'converted',
+} as const;
+
+export interface TrialStatus {
+  status: TrialStatusStatus;
+  /** @minimum 0 */
+  daysLeft: number;
+  endDate: string;
+  planName: string;
+}
+
+export interface Workspace {
+  isDemo: boolean;
+  role: string;
+  patients: Patient[];
+  visits: Visit[];
+  invoices: Invoice[];
+  payments: Payment[];
+  expenses: Expense[];
+  settings: Settings;
+  cashSession: CashSession;
+  activity: Activity[];
+  members: Member[];
+  auditLog: AuditLogEntry[];
+  plan?: PlatformPlan;
+  dashboard?: Dashboard;
+  trialStatus?: TrialStatus;
 }
 
 export interface OkResponse {
@@ -448,24 +468,6 @@ export interface TrialStartInput {
   email?: string;
   /** @maxLength 100 */
   ref?: string;
-}
-
-export type TrialStatusStatus = typeof TrialStatusStatus[keyof typeof TrialStatusStatus];
-
-
-export const TrialStatusStatus = {
-  none: 'none',
-  active: 'active',
-  expired: 'expired',
-  converted: 'converted',
-} as const;
-
-export interface TrialStatus {
-  status: TrialStatusStatus;
-  /** @minimum 0 */
-  daysLeft: number;
-  endDate: string;
-  planName: string;
 }
 
 export interface PlatformPlanInput {

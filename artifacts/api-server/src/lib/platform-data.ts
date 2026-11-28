@@ -109,6 +109,37 @@ export function clinicPlan(platform: PlatformData | null, owner: string): Platfo
 }
 
 /**
+ * État de l'essai gratuit d'une clinique (par son identifiant de compte
+ * `user:<id Clerk>`) : pas d'essai, essai actif, essai expiré ou essai
+ * converti en abonnement payant. Aussi renvoyé dans /workspace pour éviter
+ * un appel /platform/trial/status séparé au chargement du tableau de bord.
+ */
+export function trialStatusFor(data: PlatformData, owner: string) {
+  const none = { status: "none" as const, daysLeft: 0, endDate: "", planName: "" };
+  const client = data.clients.find((c) => c.ownerId === owner);
+  if (!client) return none;
+  // Un abonnement payant actif signifie que l'essai a été converti.
+  // (Détection par le plan, pas par le montant : un abonnement payant de
+  // 2 mois seulement a un montant de 0 FCFA à cause des 2 mois gratuits.)
+  const paid = data.subscriptions.find(
+    (s) => s.clientId === client.id && effectiveSubscriptionStatus(s) === "active" && isPaidSubscription(data, s),
+  );
+  if (paid) {
+    const plan = data.plans.find((p) => p.id === paid.planId);
+    return { status: "converted" as const, daysLeft: Math.max(0, daysUntil(paid.endDate)), endDate: paid.endDate, planName: plan?.name ?? "" };
+  }
+  const trial = data.subscriptions.find((s) => s.clientId === client.id && !isPaidSubscription(data, s));
+  if (!trial) return none;
+  const plan = data.plans.find((p) => p.id === trial.planId);
+  const planName = plan?.name ?? "Essai gratuit";
+  if (effectiveSubscriptionStatus(trial) === "expired" || trial.status !== "active") {
+    // Essai expiré, ou annulé (remplacé ou retiré) sans abonnement payant : essai consommé.
+    return { status: "expired" as const, daysLeft: 0, endDate: trial.endDate, planName };
+  }
+  return { status: "active" as const, daysLeft: Math.max(0, daysUntil(trial.endDate)), endDate: trial.endDate, planName };
+}
+
+/**
  * Données commerciales fictives de démonstration (code seulement, jamais
  * écrites en base par le seed lui-même : la ligne est créée à la première
  * visite de l'espace Commercialisation). Prix validés par ORIONEXA le

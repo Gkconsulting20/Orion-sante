@@ -16,7 +16,7 @@ import {
 } from "@workspace/api-zod";
 import { initialData, dashboard, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, type ClinicData } from "../lib/clinic-data";
 import { computeInvoiceTotals, normalizeVatRate } from "../lib/vat";
-import { PLATFORM_OWNER, clinicPlan, effectiveSubscriptionStatus, type PlatformData } from "../lib/platform-data";
+import { PLATFORM_OWNER, clinicPlan, effectiveSubscriptionStatus, trialStatusFor, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 
 const router: IRouter = Router();
@@ -74,18 +74,21 @@ async function loadPlatform(): Promise<PlatformData | null> {
  * expiré bloque l'accès de la clinique, avec une erreur 403 explicite.
  * Ne s'applique pas à la démo, ni aux administrateurs de la plateforme, ni
  * aux cliniques sans abonnement (créées par connexion directe).
+ * Renvoie la ligne plateforme déjà chargée (ou null) pour que l'appelant
+ * la réutilise (plan, état de l'essai) au lieu de la relire en base.
  */
-async function assertSubscriptionActive(owner: string, userId: string | null) {
-  if (!userId || isPlatformAdmin(userId)) return;
+async function assertSubscriptionActive(owner: string, userId: string | null): Promise<PlatformData | null> {
+  if (!userId || isPlatformAdmin(userId)) return null;
   const platform = await loadPlatform();
-  if (!platform) return;
+  if (!platform) return null;
   const client = platform.clients.find((c) => c.ownerId === owner);
-  if (!client) return;
+  if (!client) return platform;
   const sub = platform.subscriptions.find((s) => s.clientId === client.id && s.status === "active");
-  if (!sub) return;
+  if (!sub) return platform;
   if (effectiveSubscriptionStatus(sub) === "expired") {
     fail("Votre abonnement a expiré. Contactez ORIONEXA pour le renouveler et retrouver l'accès à votre clinique.", 403);
   }
+  return platform;
 }
 
 function resolveRole(data: ClinicData, userId: string | null, isDemo: boolean): ClinicRole {
@@ -125,6 +128,34 @@ type WithClinicOpts = {
 
 async function withClinic<T>(owner: string, isDemo: boolean, write: boolean, action: (data: ClinicData, platform: PlatformData | null) => T, opts: WithClinicOpts = {}): Promise<T> {
   const ownerUserId = owner.startsWith("user:") ? owner.slice(5) : null;
+  // Lecture : une seule requête SELECT ; la ligne n'est créée (INSERT) que
+  // si elle n'existe pas encore. Avant : INSERT systématique + SELECT dans
+  // une transaction verrouillée (FOR UPDATE), soit 2 allers-retours base à
+  // chaque lecture — y compris pour afficher le tableau de bord. La lecture
+  // ne verrouille plus la ligne ; l'écriture garde transaction + verrou.
+  if (!write) {
+    let [row] = await db.select().from(clinicsTable).where(eq(clinicsTable.owner, owner));
+    if (!row) {
+      await db.insert(clinicsTable).values({ owner, data: initialData(isDemo, ownerUserId) }).onConflictDoNothing();
+      [row] = await db.select().from(clinicsTable).where(eq(clinicsTable.owner, owner));
+    }
+    if (!row) throw new Error("Clinic initialization failed");
+    const data = row.data as ClinicData;
+    ensureClinicShape(data, ownerUserId);
+    const role = resolveRole(data, opts.userId ?? null, isDemo);
+    if (opts.perm && !canRole(role, opts.perm.module, opts.perm.write ? "write" : "read")) {
+      fail("Votre rôle ne permet pas cette action.", 403);
+    }
+    if (opts.requireOwner && role !== "owner") {
+      fail("Cette action est réservée au propriétaire de la clinique.", 403);
+    }
+    let platform: PlatformData | null = null;
+    if (opts.platform) {
+      const [prow] = await db.select().from(clinicsTable).where(eq(clinicsTable.owner, PLATFORM_OWNER));
+      platform = prow ? (prow.data as PlatformData) : null;
+    }
+    return action(data, platform);
+  }
   await db.insert(clinicsTable).values({ owner, data: initialData(isDemo, ownerUserId) }).onConflictDoNothing();
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(clinicsTable).where(eq(clinicsTable.owner, owner)).for("update");
@@ -217,12 +248,26 @@ function validateVisit(data: ClinicData, input: ReturnType<typeof CreateVisitBod
 router.get("/workspace", async (req, res): Promise<void> => {
   const ctx = context(req, res);
   const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
-  await assertSubscriptionActive(owner, ctx.userId);
+  // Une seule lecture de la ligne plateforme : assertSubscriptionActive la
+  // renvoie ; on ne la relit que si l'utilisateur est admin (assert sort
+  // tôt sans la charger) ou si la ligne n'existait pas encore.
+  let platform = await assertSubscriptionActive(owner, ctx.userId);
+  if (!platform && ctx.userId && !ctx.isDemo) platform = await loadPlatform();
   const data = await withClinic(owner, ctx.isDemo, false, (d) => d, { userId: ctx.userId });
   const role = resolveRole(data, ctx.userId, ctx.isDemo);
-  const platform = ctx.userId && !ctx.isDemo ? await loadPlatform() : null;
   const plan = clinicPlan(platform, owner);
-  res.json(GetWorkspaceResponse.parse({ ...data, isDemo: ctx.isDemo, role, ...(plan ? { plan } : {}) }));
+  // Agrégats du tableau de bord + état de l'essai, calculés sur les lignes
+  // déjà chargées : le tableau de bord n'émet plus /dashboard ni
+  // /platform/trial/status au chargement (2 appels et ~6 allers-retours
+  // base en moins par affichage, pour une clinique connectée).
+  res.json(GetWorkspaceResponse.parse({
+    ...data,
+    isDemo: ctx.isDemo,
+    role,
+    dashboard: dashboard(data),
+    ...(platform && ctx.userId && !ctx.isDemo ? { trialStatus: trialStatusFor(platform, owner) } : {}),
+    ...(plan ? { plan } : {}),
+  }));
 });
 router.get("/dashboard", async (req, res): Promise<void> => {
   // Avoid racing to set a second demo cookie when the first two queries arrive

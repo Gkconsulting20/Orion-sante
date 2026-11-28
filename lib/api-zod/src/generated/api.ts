@@ -100,6 +100,8 @@ export const getWorkspaceResponsePlanMaxStorageGbMin = 0;
 
 export const getWorkspaceResponsePlanFeaturesMax = 2000;
 
+export const getWorkspaceResponseTrialStatusDaysLeftMin = 0;
+
 
 
 export const GetWorkspaceResponse = zod.object({
@@ -236,6 +238,32 @@ export const GetWorkspaceResponse = zod.object({
   "maxStorageGb": zod.number().int().min(getWorkspaceResponsePlanMaxStorageGbMin),
   "features": zod.string().max(getWorkspaceResponsePlanFeaturesMax),
   "active": zod.boolean()
+}).optional(),
+  "dashboard": zod.object({
+  "patientsTotal": zod.number().int(),
+  "patientsToday": zod.number().int(),
+  "visitsToday": zod.number().int(),
+  "waitingToday": zod.number().int(),
+  "receiptsToday": zod.number().int(),
+  "receiptsMonth": zod.number().int(),
+  "unpaidTotal": zod.number().int(),
+  "expensesMonth": zod.number().int(),
+  "revenue": zod.array(zod.object({
+  "date": zod.string(),
+  "receipts": zod.number().int(),
+  "expenses": zod.number().int()
+})),
+  "services": zod.array(zod.object({
+  "name": zod.string(),
+  "amount": zod.number().int(),
+  "count": zod.number().int()
+}))
+}).optional(),
+  "trialStatus": zod.object({
+  "status": zod.enum(['none', 'active', 'expired', 'converted']),
+  "daysLeft": zod.number().int().min(getWorkspaceResponseTrialStatusDaysLeftMin),
+  "endDate": zod.string(),
+  "planName": zod.string()
 }).optional()
 })
 
