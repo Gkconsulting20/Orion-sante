@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider, SignIn, SignUp, useAuth } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
@@ -9,22 +9,27 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { captureTrialRef } from "@/lib/trial-ref";
-import NotFound from "@/pages/not-found";
 import { Shell } from "@/components/shell";
 import { PrintProvider } from "@/components/print";
-import Dashboard from "@/pages/dashboard";
-import Patients from "@/pages/patients";
-import PatientDetail from "@/pages/patient-detail";
-import Consultations from "@/pages/consultations";
-import RendezVous from "@/pages/rendez-vous";
-import Facturation from "@/pages/facturation";
-import Caisse from "@/pages/caisse";
-import Rapports from "@/pages/rapports";
-import Parametres from "@/pages/parametres";
-import Journal from "@/pages/journal";
-import Utilisateurs from "@/pages/utilisateurs";
-import Commercialisation from "@/pages/commercialisation";
-import GuidePage from "@/pages/guide";
+
+// Découpage du bundle (28 nov. 2026) : chaque page est un chunk séparé,
+// chargé à la navigation. Avant : un seul JS de 1 136 Ko (dont recharts,
+// utilisé uniquement par le tableau de bord, et la Commercialisation).
+// Le chunk initial ne garde que l'auth Clerk, le shell et le routage.
+const NotFound = lazy(() => import("@/pages/not-found"));
+const Dashboard = lazy(() => import("@/pages/dashboard"));
+const Patients = lazy(() => import("@/pages/patients"));
+const PatientDetail = lazy(() => import("@/pages/patient-detail"));
+const Consultations = lazy(() => import("@/pages/consultations"));
+const RendezVous = lazy(() => import("@/pages/rendez-vous"));
+const Facturation = lazy(() => import("@/pages/facturation"));
+const Caisse = lazy(() => import("@/pages/caisse"));
+const Rapports = lazy(() => import("@/pages/rapports"));
+const Parametres = lazy(() => import("@/pages/parametres"));
+const Journal = lazy(() => import("@/pages/journal"));
+const Utilisateurs = lazy(() => import("@/pages/utilisateurs"));
+const Commercialisation = lazy(() => import("@/pages/commercialisation"));
+const GuidePage = lazy(() => import("@/pages/guide"));
 
 const clerkPubKey = import.meta.env.VITE_CLERK_USE_CONFIGURED_KEY === "true"
   ? import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
@@ -170,37 +175,38 @@ function AppRoutes() {
   useEffect(() => {
     captureTrialRef();
   }, [loc]);
-  if (loc.startsWith("/sign-in") || loc.startsWith("/sign-up") || loc === "/guide" || loc.startsWith("/guide/")) {
-    return (
-      <Switch>
-        <Route path="/sign-in/*?" component={SignInPage} />
-        <Route path="/sign-up/*?" component={SignUpPage} />
-        <Route path="/guide" component={GuidePage} />
-      </Switch>
-    );
-  }
   return (
-    <Shell>
-      <RoutedErrorBoundary>
+    <Suspense fallback={<div role="status" className="p-6 text-muted-foreground">Chargement…</div>}>
+      {loc.startsWith("/sign-in") || loc.startsWith("/sign-up") || loc === "/guide" || loc.startsWith("/guide/") ? (
         <Switch>
-          <Route path="/" component={Dashboard} />
-          <Route path="/patients" component={Patients} />
-          <Route path="/patients/:id" component={PatientDetail} />
-          <Route path="/consultations" component={Consultations} />
-          <Route path="/rendez-vous" component={RendezVous} />
-          <Route path="/facturation" component={Facturation} />
-          <Route path="/caisse" component={Caisse} />
-          <Route path="/rapports" component={Rapports} />
-          <Route path="/parametres" component={Parametres} />
-          <Route path="/journal" component={Journal} />
-          <Route path="/utilisateurs" component={Utilisateurs} />
-          <Route path="/commercialisation" component={Commercialisation} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
-          <Route component={NotFound} />
+          <Route path="/guide" component={GuidePage} />
         </Switch>
-      </RoutedErrorBoundary>
-    </Shell>
+      ) : (
+        <Shell>
+          <RoutedErrorBoundary>
+            <Switch>
+              <Route path="/" component={Dashboard} />
+              <Route path="/patients" component={Patients} />
+              <Route path="/patients/:id" component={PatientDetail} />
+              <Route path="/consultations" component={Consultations} />
+              <Route path="/rendez-vous" component={RendezVous} />
+              <Route path="/facturation" component={Facturation} />
+              <Route path="/caisse" component={Caisse} />
+              <Route path="/rapports" component={Rapports} />
+              <Route path="/parametres" component={Parametres} />
+              <Route path="/journal" component={Journal} />
+              <Route path="/utilisateurs" component={Utilisateurs} />
+              <Route path="/commercialisation" component={Commercialisation} />
+              <Route path="/sign-in/*?" component={SignInPage} />
+              <Route path="/sign-up/*?" component={SignUpPage} />
+              <Route component={NotFound} />
+            </Switch>
+          </RoutedErrorBoundary>
+        </Shell>
+      )}
+    </Suspense>
   );
 }
 

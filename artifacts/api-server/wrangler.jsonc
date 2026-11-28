@@ -7,7 +7,9 @@
   "workers_dev": false,
   "preview_urls": true,
   "alias": {
-    "pino-http": "./src/lib/worker-http-logger.ts"
+    "pino-http": "./src/lib/worker-http-logger.ts",
+    "iconv-lite": "./src/lib/iconv-lite-stub.cjs",
+    "mime-db": "./src/lib/mime-db-stub.cjs"
   },
   "assets": {
     "directory": "../orion-sante/dist/public",

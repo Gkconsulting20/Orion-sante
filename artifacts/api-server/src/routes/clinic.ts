@@ -76,19 +76,29 @@ async function loadPlatform(): Promise<PlatformData | null> {
  * aux cliniques sans abonnement (créées par connexion directe).
  * Renvoie la ligne plateforme déjà chargée (ou null) pour que l'appelant
  * la réutilise (plan, état de l'essai) au lieu de la relire en base.
+ * `platform` : ligne préchargée (par l'appelant, en parallèle de la
+ * résolution du propriétaire) ; sinon elle est chargée ici.
  */
-async function assertSubscriptionActive(owner: string, userId: string | null): Promise<PlatformData | null> {
-  if (!userId || isPlatformAdmin(userId)) return null;
-  const platform = await loadPlatform();
-  if (!platform) return null;
-  const client = platform.clients.find((c) => c.ownerId === owner);
-  if (!client) return platform;
-  const sub = platform.subscriptions.find((s) => s.clientId === client.id && s.status === "active");
-  if (!sub) return platform;
+async function assertSubscriptionActive(owner: string, userId: string | null, platform?: PlatformData | null): Promise<PlatformData | null> {
+  if (!userId || isPlatformAdmin(userId)) return platform ?? null;
+  const loaded = platform ?? (await loadPlatform());
+  if (!loaded) return null;
+  const client = loaded.clients.find((c) => c.ownerId === owner);
+  if (!client) return loaded;
+  const sub = loaded.subscriptions.find((s) => s.clientId === client.id && s.status === "active");
+  if (!sub) return loaded;
   if (effectiveSubscriptionStatus(sub) === "expired") {
     fail("Votre abonnement a expiré. Contactez ORIONEXA pour le renouveler et retrouver l'accès à votre clinique.", 403);
   }
-  return platform;
+  return loaded;
+}
+
+/** Résolution du propriétaire + ligne plateforme en parallèle (2 lectures indépendantes). */
+function loadOwnerAndPlatform(ctx: { userId: string | null; owner: string }): Promise<[string, PlatformData | null]> {
+  return Promise.all([
+    ctx.userId ? resolveClinicOwner(ctx.userId) : Promise.resolve(ctx.owner),
+    ctx.userId && !isPlatformAdmin(ctx.userId) ? loadPlatform() : Promise.resolve(null),
+  ]);
 }
 
 function resolveRole(data: ClinicData, userId: string | null, isDemo: boolean): ClinicRole {
@@ -247,11 +257,11 @@ function validateVisit(data: ClinicData, input: ReturnType<typeof CreateVisitBod
 
 router.get("/workspace", async (req, res): Promise<void> => {
   const ctx = context(req, res);
-  const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
+  const [owner, preloadedPlatform] = await loadOwnerAndPlatform(ctx);
   // Une seule lecture de la ligne plateforme : assertSubscriptionActive la
   // renvoie ; on ne la relit que si l'utilisateur est admin (assert sort
   // tôt sans la charger) ou si la ligne n'existait pas encore.
-  let platform = await assertSubscriptionActive(owner, ctx.userId);
+  let platform = await assertSubscriptionActive(owner, ctx.userId, preloadedPlatform);
   if (!platform && ctx.userId && !ctx.isDemo) platform = await loadPlatform();
   const data = await withClinic(owner, ctx.isDemo, false, (d) => d, { userId: ctx.userId });
   const role = resolveRole(data, ctx.userId, ctx.isDemo);
@@ -277,15 +287,15 @@ router.get("/dashboard", async (req, res): Promise<void> => {
     res.json(GetDashboardResponse.parse(dashboard(initialData(true)))); return;
   }
   const ctx = context(req, res);
-  const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
-  await assertSubscriptionActive(owner, ctx.userId);
+  const [owner, preloadedPlatform] = await loadOwnerAndPlatform(ctx);
+  await assertSubscriptionActive(owner, ctx.userId, preloadedPlatform);
   res.json(await withClinic(owner, ctx.isDemo, false, data => GetDashboardResponse.parse(dashboard(data)), { userId: ctx.userId }));
 });
 
 router.get("/audit-log", async (req, res): Promise<void> => {
   const ctx = context(req, res);
-  const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
-  await assertSubscriptionActive(owner, ctx.userId);
+  const [owner, preloadedPlatform] = await loadOwnerAndPlatform(ctx);
+  await assertSubscriptionActive(owner, ctx.userId, preloadedPlatform);
   const params = GetAuditLogQueryParams.safeParse(req.query);
   const data = await withClinic(owner, ctx.isDemo, false, (d) => d, { userId: ctx.userId });
   let entries = [...data.auditLog];
