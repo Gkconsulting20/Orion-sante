@@ -482,6 +482,13 @@ function PlansTab() {
   if (isLoading) return <PageSkeleton />;
   if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
 
+  // Le plan « Essai gratuit » (plan-trial) est un plan technique : il fait
+  // fonctionner l'essai gratuit en libre-service (trial/start, trialStatusFor).
+  // Il n'est pas un plan tarifaire commercial : seuls Clinique et Réseau sont
+  // affichés ici (décision ORIONEXA, 27-28 nov. 2026). Il reste en base, sinon
+  // plus aucun essai ne pourrait démarrer.
+  const visiblePlans = data.filter((p) => p.id !== "plan-trial");
+
   function startNew() {
     setEditing(null);
     setF({ name: "", priceMonthly: "9900", periodMonths: "1", maxUsers: "10", maxPatients: "1000", maxStorageGb: "20", features: "", active: true });
@@ -530,12 +537,12 @@ function PlansTab() {
         <span className="font-semibold">Prix provisoires.</span> Les montants ci-dessous sont modifiables ici à tout moment ; ils s'appliquent aux nouveaux abonnements, pas à ceux déjà créés.
       </div>
       <div className="flex justify-between items-center mb-3">
-        <p className="text-sm text-muted-foreground">{data.length} plan(s). Les limites (utilisateurs, patients, stockage) sont appliquées à la création.</p>
+        <p className="text-sm text-muted-foreground">{visiblePlans.length} plan(s). Les limites (utilisateurs, patients, stockage) sont appliquées à la création.</p>
         <Button onClick={startNew} data-testid="button-new-plan"><Plus className="size-4 mr-1.5" /> Nouveau plan</Button>
       </div>
       {err && <div className="mb-3 text-sm rounded-lg bg-destructive/10 text-destructive px-3 py-2">{err}</div>}
       <div className="panel overflow-hidden rise">
-        {data.length === 0 ? (
+        {visiblePlans.length === 0 ? (
           <Empty icon={<Briefcase className="size-5" />} title="Aucun plan" text="Créez le premier plan tarifaire." />
         ) : (
           <div className="overflow-x-auto">
@@ -552,7 +559,7 @@ function PlansTab() {
                 </tr>
               </thead>
               <tbody>
-                {data.map((p) => (
+                {visiblePlans.map((p) => (
                   <tr key={p.id} className="border-b last:border-0" data-testid={`row-plan-${p.id}`}>
                     <td className="px-4 py-3"><div className="font-medium">{p.name}</div><div className="text-xs text-muted-foreground">{p.features}</div></td>
                     <td className="px-4 py-3 num">{fcfa(p.priceMonthly)}</td>
@@ -670,7 +677,8 @@ function SubscriptionsTab() {
           <Field label="Plan">
             <select className="field" value={planId} onChange={(e) => setPlanId(e.target.value)} data-testid="select-sub-plan">
               <option value="">Choisir…</option>
-              {(plans.data ?? []).filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name} — {fcfa(p.priceMonthly)}/mois</option>)}
+              {/* L'essai gratuit (plan-trial) n'est pas un plan d'abonnement payant. */}
+              {(plans.data ?? []).filter((p) => p.active && p.id !== "plan-trial").map((p) => <option key={p.id} value={p.id}>{p.name} — {fcfa(p.priceMonthly)}/mois</option>)}
             </select>
           </Field>
           <Field label="Date de début"><input type="date" className="field" value={startDate} onChange={(e) => setStartDate(e.target.value)} data-testid="input-sub-start" /></Field>
