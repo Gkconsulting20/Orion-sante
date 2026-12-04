@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Show, useClerk, useUser } from "@clerk/react";
-import { LayoutDashboard, Users, Stethoscope, CalendarDays, Receipt, Wallet, BarChart3, Settings, LogIn, LogOut, FlaskConical, Briefcase } from "lucide-react";
+import { LayoutDashboard, Users, Stethoscope, CalendarDays, Receipt, Wallet, BarChart3, Settings, LogIn, LogOut, FlaskConical, Briefcase, Download } from "lucide-react";
 import { useWorkspace, usePlatformMe } from "@/hooks/use-clinic";
 import { cn } from "@/lib/utils";
 import { fDateLong } from "@/lib/fmt";
@@ -40,6 +41,47 @@ function UserBlock() {
         <LogOut className="size-4" />
       </button>
     </div>
+  );
+}
+
+function InstallButton() {
+  const [promptEvent, setPromptEvent] = useState<Event & { prompt?: () => Promise<void> } | null>(null);
+  const [installed, setInstalled] = useState(false);
+  const isStandalone =
+    typeof window !== "undefined" &&
+    (window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+  useEffect(() => {
+    const onReady = () => {
+      const stored = (window as unknown as { __santeInstallPrompt?: Event & { prompt?: () => Promise<void> } }).__santeInstallPrompt;
+      if (stored) setPromptEvent(stored);
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setPromptEvent(null);
+    };
+    onReady();
+    window.addEventListener("sante-install-ready", onReady);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("sante-install-ready", onReady);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  if (installed || isStandalone || !promptEvent) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        promptEvent.prompt?.();
+        setPromptEvent(null);
+      }}
+      className="mx-3 mb-3 flex items-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2 text-sm font-medium text-sidebar-primary-foreground hover:opacity-90"
+    >
+      <Download className="size-4" /> Installer l'application
+    </button>
   );
 }
 
@@ -92,6 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </>
           )}
         </nav>
+        <InstallButton />
         <div className="p-4 border-t border-sidebar-border">
           <Show when="signed-in"><UserBlock /></Show>
           <Show when="signed-out">
