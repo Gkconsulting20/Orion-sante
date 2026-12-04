@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { GetWorkspaceResponse, type AuditLogEntry, type ClinicRole } from "@workspace/api-zod";
+import { GetWorkspaceResponse, ROLE_LABELS, type AuditLogEntry, type ClinicRole } from "@workspace/api-zod";
 import { computeInvoiceTotals, DEFAULT_VAT_RATE, normalizeVatRate } from "./vat";
+
+/**
+ * Propriétaire de LA démo fixe partagée (décision Cap, 4 déc. 2026) :
+ * tous les visiteurs anonymes ouvrent cette même clinique. NE JAMAIS
+ * supprimer ni purger cette ligne — le reset nocturne restaure son
+ * contenu, il ne la recrée pas.
+ */
+export const DEMO_OWNER = "demo:shared";
 
 export type ClinicData = Omit<ReturnType<typeof GetWorkspaceResponse.parse>, "isDemo" | "role">;
 export const id = () => randomUUID();
@@ -96,10 +104,13 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
   // (1er janvier – 31 décembre 2025) — 15 patients, ~20 consultations par
   // mois, factures avec TVA 18 % visible (HT / TVA / TTC), règlements par
   // tous les modes (espèces, TMoney, Flooz, virement), dépenses mensuelles,
-  // caisse de décembre et rapports. Cohérence : chaque facture payée a son
-  // règlement ; la caisse de décembre s'ouvre avec les espèces accumulées
-  // de janvier à novembre moins les dépenses en espèces de la même période,
-  // de sorte que le solde de caisse attendu se boucle.
+  // caisse de décembre et rapports. Démo complète (Cap, 4 déc. 2026) :
+  // rendez-vous de la dernière semaine (tous les statuts, dont « en
+  // consultation ») et journal d'audit couvrant 12 des 15 actions.
+  // Cohérence : chaque facture payée a son règlement ; la caisse de
+  // décembre s'ouvre avec les espèces accumulées de janvier à novembre
+  // moins les dépenses en espèces de la même période, de sorte que le
+  // solde de caisse attendu se boucle.
   const demoDay = (month: number, day: number) =>
     `2025-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   const demoAt = (date: string, time: string) => `${date}T${time}:00.000Z`;
@@ -194,6 +205,35 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
         createdAt: demoAt(demoDay(m, dayNum), time),
       });
     }
+  }
+
+  // Rendez-vous de la dernière semaine de décembre (démo complète) : la
+  // file d'attente et les consultations en cours, absentes du reste de
+  // l'exercice — pour montrer tous les statuts (programmé, en attente,
+  // en consultation). Visites non terminées : aucune facture n'est créée.
+  const extraVisits: Array<{ day: string; time: string; status: VisitStatus; patient: number; service: number; practitioner: number }> = [
+    { day: "2025-12-29", time: "09:00", status: "scheduled", patient: 0, service: 0, practitioner: 0 },
+    { day: "2025-12-30", time: "10:30", status: "waiting", patient: 5, service: 3, practitioner: 1 },
+    { day: "2025-12-30", time: "14:00", status: "in_progress", patient: 9, service: 1, practitioner: 2 },
+    { day: "2025-12-31", time: "09:30", status: "scheduled", patient: 3, service: 5, practitioner: 0 },
+    { day: "2025-12-31", time: "11:00", status: "in_progress", patient: 12, service: 2, practitioner: 1 },
+  ];
+  for (const e of extraVisits) {
+    const patient = data.patients[e.patient]!;
+    const service = settings.services[e.service]!;
+    const reasons = REASONS[service.name] ?? ["Consultation"];
+    data.visits.push({
+      id: id(), patientId: patient.id, service: service.name,
+      practitioner: settings.practitioners[e.practitioner]!,
+      scheduledAt: demoAt(e.day, e.time), status: e.status,
+      reason: reasons[0]!,
+      notes: "",
+      prescription: "",
+      temperature: e.status === "in_progress" ? "36.8" : "",
+      bloodPressure: e.status === "in_progress" ? "120/80" : "",
+      weight: e.status === "in_progress" ? String(55 + e.patient * 2) : "",
+      createdAt: demoAt(e.day, e.time),
+    });
   }
 
   // Une facture par consultation terminée, TVA 18 % ventilée (HT / TVA / TTC).
@@ -311,6 +351,8 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
   const midPayment = data.payments[Math.floor(data.payments.length / 2)]!;
   const sterilizer = data.expenses.find((e) => e.label === "Achat stérilisateur")!;
   const octExpense = data.expenses.find((e) => e.createdAt.startsWith("2025-10"))!;
+  const juneVisit = data.visits.find((v) => v.scheduledAt.startsWith("2025-06") && v.status === "completed")!;
+  const julyVisit = data.visits.find((v) => v.scheduledAt.startsWith("2025-07") && v.status === "completed")!;
   data.activity = [
     { kind: "payment", label: "Règlements de décembre — démonstration", createdAt: lastPayment.createdAt },
     { kind: "cash", label: "Caisse de décembre ouverte", createdAt: SESSION_OPEN },
@@ -330,6 +372,17 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     { action: "payment.create", entity: "payment", recordId: firstPayment.receiptNumber, detail: `Règlement ${firstPayment.receiptNumber} — démonstration`, createdAt: firstPayment.createdAt },
     { action: "invoice.create", entity: "invoice", recordId: firstInvoice.number, detail: `Facture ${firstInvoice.number} créée`, createdAt: firstInvoice.createdAt },
     { action: "patient.create", entity: "patient", recordId: firstPatient.number, detail: `Dossier ${firstPatient.number} créé`, createdAt: firstPatient.createdAt },
+    // Journal complété (démo complète, Cap 4 déc. 2026) : 12 des 15 actions
+    // couvertes. Restent sans entrée, faute de référent cohérent : la
+    // suppression d'un dossier ou d'un membre (aucun dossier ni membre
+    // supprimé dans la démo) et la clôture de caisse (session ouverte).
+    { action: "patient.update", entity: "patient", recordId: data.patients[4]!.number, detail: `Dossier ${data.patients[4]!.number} mis à jour`, createdAt: demoAt("2025-06-15", "10:00") },
+    { action: "patient.export", entity: "patient", recordId: data.patients[1]!.number, detail: `Export des données du dossier ${data.patients[1]!.number}`, createdAt: demoAt("2025-09-20", "15:00") },
+    { action: "visit.create", entity: "visit", recordId: juneVisit.id, detail: `Consultation enregistrée — ${juneVisit.service}`, createdAt: juneVisit.createdAt },
+    { action: "visit.update", entity: "visit", recordId: julyVisit.id, detail: `Consultation mise à jour — ${julyVisit.service}`, createdAt: julyVisit.createdAt },
+    { action: "settings.update", entity: "settings", recordId: "clinic", detail: "Paramètres de l'établissement mis à jour", createdAt: demoAt("2025-02-01", "09:00") },
+    { action: "member.add", entity: "member", recordId: "demo-comptable", detail: `Membre ajouté — ${ROLE_LABELS.accountant}`, createdAt: demoAt("2025-01-10", "09:00") },
+    { action: "member.role", entity: "member", recordId: "demo-secretaire", detail: `Rôle modifié — ${ROLE_LABELS.secretary}`, createdAt: demoAt("2025-04-01", "09:00") },
   ]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((a) => ({ id: id(), actorId: "demo", actorLabel: "Démonstration", ...a }));

@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { getAuth } from "@clerk/express";
 import { eq, sql } from "drizzle-orm";
@@ -14,7 +13,7 @@ import {
   ExportPatientParams, ExportPatientResponse, DeletePatientParams, DeletePatientResponse,
   canRole, isClinicRole, ROLE_LABELS, type ClinicModule, type ClinicRole,
 } from "@workspace/api-zod";
-import { initialData, dashboard, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, type ClinicData } from "../lib/clinic-data";
+import { initialData, dashboard, DEMO_OWNER, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, type ClinicData } from "../lib/clinic-data";
 import { computeInvoiceTotals, normalizeVatRate } from "../lib/vat";
 import { PLATFORM_OWNER, clinicPlan, effectiveSubscriptionStatus, trialStatusFor, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
@@ -29,15 +28,10 @@ function context(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
   const userId = getAuth(req).userId;
   if (userId) return { owner: `user:${userId}`, isDemo: false, userId };
-  let token = req.cookies?.orion_demo;
-  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
-    token = randomBytes(32).toString("hex");
-    res.cookie("orion_demo", token, {
-      httpOnly: true, sameSite: "lax", secure: req.secure || req.get("x-forwarded-proto") === "https",
-      maxAge: 7 * 86400000, path: "/",
-    });
-  }
-  return { owner: `demo:${createHash("sha256").update(token).digest("hex")}`, isDemo: true, userId: null as string | null };
+  // Démo fixe partagée (Cap, 4 déc. 2026) : plus de clinique par visiteur
+  // ni de cookie — tous les visiteurs anonymes ouvrent la même clinique.
+  // Les anciens cookies orion_demo sont ignorés.
+  return { owner: DEMO_OWNER, isDemo: true, userId: null as string | null };
 }
 
 /** IDs utilisateur Clerk des administrateurs de la plateforme ORIONEXA (variable d'environnement ORIONEXA_ADMIN_IDS, séparée par des virgules). Vide par défaut : personne n'est admin tant que Cap n'a pas fourni son ID. */
@@ -280,12 +274,6 @@ router.get("/workspace", async (req, res): Promise<void> => {
   }));
 });
 router.get("/dashboard", async (req, res): Promise<void> => {
-  // Avoid racing to set a second demo cookie when the first two queries arrive
-  // together. Workspace is the only initial cookie-setting read.
-  if (!getAuth(req).userId && !req.cookies?.orion_demo) {
-    res.setHeader("Cache-Control", "no-store");
-    res.json(GetDashboardResponse.parse(dashboard(initialData(true)))); return;
-  }
   const ctx = context(req, res);
   const [owner, preloadedPlatform] = await loadOwnerAndPlatform(ctx);
   await assertSubscriptionActive(owner, ctx.userId, preloadedPlatform);
