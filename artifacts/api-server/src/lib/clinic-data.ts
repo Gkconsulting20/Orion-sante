@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GetWorkspaceResponse, type AuditLogEntry, type ClinicRole } from "@workspace/api-zod";
-import { DEFAULT_VAT_RATE, normalizeVatRate } from "./vat";
+import { computeInvoiceTotals, DEFAULT_VAT_RATE, normalizeVatRate } from "./vat";
 
 export type ClinicData = Omit<ReturnType<typeof GetWorkspaceResponse.parse>, "isDemo" | "role">;
 export const id = () => randomUUID();
@@ -62,7 +62,6 @@ export function ensureClinicShape(data: ClinicData, ownerUserId: string | null) 
 }
 
 export function initialData(isDemo: boolean, ownerUserId?: string | null): ClinicData {
-  const createdAt = now();
   const settings: ClinicData["settings"] = {
     clinicName: isDemo ? "Clinique de démonstration" : "Mon établissement",
     address: "Lomé, Togo",
@@ -92,75 +91,291 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     auditLog: [],
   };
   if (!isDemo) return data;
-  data.patients = [
-    { id: id(), number: "PAT-0001", firstName: "Afi", lastName: "Mensah", sex: "F", birthDate: "1992-05-14", phone: "+228 90 00 00 01", address: "Lomé — données fictives", emergencyContact: "Contact de démonstration", allergies: "Pénicilline (exemple fictif)", consentGiven: true, consentDate: today(), consentMethod: "écrit", createdAt },
-    { id: id(), number: "PAT-0002", firstName: "Kossi", lastName: "Lawson", sex: "M", birthDate: "1984-09-20", phone: "+228 90 00 00 02", address: "Agoè — données fictives", emergencyContact: "", allergies: "", consentGiven: false, createdAt },
-    { id: id(), number: "PAT-0003", firstName: "Akouvi", lastName: "Amégan", sex: "F", birthDate: "2018-03-08", phone: "+228 90 00 00 03", address: "Adidogomé — données fictives", emergencyContact: "Parent de démonstration", allergies: "", consentGiven: true, consentDate: today(), consentMethod: "oral", createdAt },
+  // Exercice de démonstration 2025 (Cap, 3 déc. 2026) : une année complète
+  // d'activité pour une clinique privée fictive de Lomé, en dates fixes
+  // (1er janvier – 31 décembre 2025) — 15 patients, ~20 consultations par
+  // mois, factures avec TVA 18 % visible (HT / TVA / TTC), règlements par
+  // tous les modes (espèces, TMoney, Flooz, virement), dépenses mensuelles,
+  // caisse de décembre et rapports. Cohérence : chaque facture payée a son
+  // règlement ; la caisse de décembre s'ouvre avec les espèces accumulées
+  // de janvier à novembre moins les dépenses en espèces de la même période,
+  // de sorte que le solde de caisse attendu se boucle.
+  const demoDay = (month: number, day: number) =>
+    `2025-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const demoAt = (date: string, time: string) => `${date}T${time}:00.000Z`;
+  // Ajoute des jours à une date AAAA-MM-JJ, plafonné au 31 décembre 2025.
+  const demoAddDays = (date: string, days: number) => {
+    const dt = new Date(`${date}T00:00:00.000Z`);
+    dt.setUTCDate(dt.getUTCDate() + days);
+    const out = dt.toISOString().slice(0, 10);
+    return out > "2025-12-31" ? "2025-12-31" : out;
+  };
+  const SESSION_OPEN = "2025-12-01T06:00:00.000Z";
+
+  // 15 patients fictifs, inscrits de janvier à décembre 2025, consentements
+  // variés : écrit, oral, absent.
+  const demoPatients: Array<{
+    firstName: string; lastName: string; sex: "F" | "M"; birthDate: string;
+    phone: string; address: string; emergencyContact: string; allergies: string;
+    consent: "écrit" | "oral" | null; registered: string;
+  }> = [
+    { firstName: "Afi", lastName: "Mensah", sex: "F", birthDate: "1992-05-14", phone: "+228 90 00 00 01", address: "Lomé — Hédzranawoé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "Pénicilline (exemple fictif)", consent: "écrit", registered: "2025-01-08" },
+    { firstName: "Kossi", lastName: "Lawson", sex: "M", birthDate: "1984-09-20", phone: "+228 90 00 00 02", address: "Agoè (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-01-15" },
+    { firstName: "Akouvi", lastName: "Amégan", sex: "F", birthDate: "2018-03-08", phone: "+228 90 00 00 03", address: "Adidogomé (données fictives)", emergencyContact: "Parent de démonstration", allergies: "", consent: "oral", registered: "2025-02-03" },
+    { firstName: "Yao", lastName: "Kpeglo", sex: "M", birthDate: "1978-11-02", phone: "+228 90 00 00 04", address: "Bè (données fictives)", emergencyContact: "", allergies: "", consent: "écrit", registered: "2025-02-20" },
+    { firstName: "Adjoa", lastName: "Sossou", sex: "F", birthDate: "1995-07-25", phone: "+228 90 00 00 05", address: "Nyékonakpoè (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "oral", registered: "2025-03-05" },
+    { firstName: "Komlan", lastName: "Aziadzi", sex: "M", birthDate: "1968-01-30", phone: "+228 90 00 00 06", address: "Tokoin (données fictives)", emergencyContact: "", allergies: "Aspirine (exemple fictif)", consent: "écrit", registered: "2025-03-18" },
+    { firstName: "Esi", lastName: "Dossou", sex: "F", birthDate: "2001-04-12", phone: "+228 90 00 00 07", address: "Kégué (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-04-09" },
+    { firstName: "Mawuli", lastName: "Gbekou", sex: "M", birthDate: "1989-12-05", phone: "+228 90 00 00 08", address: "Amoutivé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "oral", registered: "2025-05-14" },
+    { firstName: "Abla", lastName: "Kpatcha", sex: "F", birthDate: "1975-06-19", phone: "+228 90 00 00 09", address: "Agoè-Nyivé (données fictives)", emergencyContact: "", allergies: "", consent: "écrit", registered: "2025-06-02" },
+    { firstName: "Sénam", lastName: "Agbeko", sex: "M", birthDate: "2010-08-23", phone: "+228 90 00 00 10", address: "Baguida (données fictives)", emergencyContact: "Parent de démonstration", allergies: "", consent: "oral", registered: "2025-07-11" },
+    { firstName: "Kafui", lastName: "Tsolenyanu", sex: "F", birthDate: "1998-02-14", phone: "+228 90 00 00 11", address: "Anfamé (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-08-07" },
+    { firstName: "Edem", lastName: "Kossi", sex: "M", birthDate: "1959-10-31", phone: "+228 90 00 00 12", address: "Hédzranawoé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "écrit", registered: "2025-09-16" },
+    { firstName: "Ama", lastName: "Hounkpe", sex: "F", birthDate: "1986-03-27", phone: "+228 90 00 00 13", address: "Tokoin-Wuiti (données fictives)", emergencyContact: "", allergies: "", consent: "oral", registered: "2025-10-21" },
+    { firstName: "Kwame", lastName: "Djobo", sex: "M", birthDate: "1993-09-09", phone: "+228 90 00 00 14", address: "Adidogomé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "écrit", registered: "2025-11-12" },
+    { firstName: "Yao", lastName: "Agbessi", sex: "M", birthDate: "1980-04-17", phone: "+228 90 00 00 15", address: "Bè (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-12-03" },
   ];
-  data.visits = data.patients.map((p, i) => ({
-    id: id(), patientId: p.id, service: settings.services[i]!.name,
-    practitioner: settings.practitioners[i]!, scheduledAt: `${today()}T${["09:00", "10:30", "14:00"][i]}:00.000Z`,
-    status: (["completed", "waiting", "scheduled"] as const)[i]!,
-    reason: ["Consultation de contrôle", "Consultation générale", "Suivi pédiatrique"][i]!,
-    notes: i === 0 ? "Exemple fictif de consultation. Aucun dossier médical réel." : "",
-    prescription: "", temperature: i === 0 ? "36.8" : "", bloodPressure: i === 0 ? "120/80" : "", weight: "", createdAt,
+  data.patients = demoPatients.map((p, i) => ({
+    id: id(), number: `PAT-${String(i + 1).padStart(4, "0")}`,
+    firstName: p.firstName, lastName: p.lastName, sex: p.sex, birthDate: p.birthDate,
+    phone: p.phone, address: p.address, emergencyContact: p.emergencyContact, allergies: p.allergies,
+    consentGiven: p.consent !== null,
+    ...(p.consent ? { consentDate: p.registered, consentMethod: p.consent } : {}),
+    createdAt: demoAt(p.registered, "09:00"),
   }));
-  // Example receipts across the last week, computed from real stored invoices.
-  for (let i = 0; i < 7; i++) {
-    const date = new Date();
-    date.setUTCDate(date.getUTCDate() - (6 - i));
-    date.setUTCHours(8 + i, 0, 0, 0);
-    const timestamp = date.toISOString();
-    const patient = data.patients[i % 3]!;
-    const total = [15000, 7500, 25000, 12500, 20000, 10000, 15000][i]!;
-    const paid = i === 6 ? 5000 : total;
-    const invoiceId = id();
-    data.invoices.push({
-      id: invoiceId, number: `FAC-${date.getUTCFullYear()}-${String(i + 1).padStart(4, "0")}`,
-      patientId: patient.id, service: settings.services[i % 3]!.name,
-      lines: [{ label: settings.services[i % 3]!.name, quantity: 1, unitPrice: total }],
-      total, paid, status: paid === total ? "paid" : "partial", createdAt: timestamp,
-    });
-    data.payments.push({
-      id: id(), invoiceId, patientId: patient.id, amount: paid,
-      method: (["cash", "tmoney", "flooz"] as const)[i % 3]!,
-      reference: "DÉMONSTRATION", requestId: id(),
-      receiptNumber: `REC-${date.getUTCFullYear()}-${String(i + 1).padStart(4, "0")}`, createdAt: timestamp,
-    });
+
+  // Équipe de la clinique (rôles visibles dans Utilisateurs). La démo est
+  // anonyme (cookie, pas de connexion Clerk) : le visiteur est toujours
+  // propriétaire et ne peut pas se connecter sous un autre rôle — les
+  // restrictions par rôle ne sont donc pas démontrables en mode démo.
+  data.members = [
+    { userId: "demo", name: "Démonstration", email: "", role: "owner" as ClinicRole },
+    { userId: "demo-medecin", name: "Dr Aya Lawson", email: "medecin.demo@exemple.tg", role: "doctor" as ClinicRole },
+    { userId: "demo-secretaire", name: "Koffi Agbessi", email: "secretaire.demo@exemple.tg", role: "secretary" as ClinicRole },
+    { userId: "demo-comptable", name: "Afi Dovi", email: "comptable.demo@exemple.tg", role: "accountant" as ClinicRole },
+  ];
+
+  // 20 consultations par mois, patients / services / praticiens en rotation.
+  // Statuts : terminées pour l'essentiel, quelques annulées, et 2 rendez-vous
+  // de décembre (en attente / planifié) pour montrer ces statuts.
+  const REASONS: Record<string, string[]> = {
+    "Médecine générale": ["Consultation générale", "Consultation de contrôle", "Suivi tension artérielle"],
+    "Pédiatrie": ["Suivi pédiatrique", "Consultation enfant", "Suivi de croissance"],
+    "Gynécologie": ["Consultation gynécologique", "Suivi de grossesse (exemple fictif)"],
+    "Laboratoire": ["Analyses de contrôle", "Bilan sanguin (exemple fictif)"],
+    "Imagerie médicale": ["Échographie (exemple fictif)", "Radiographie (exemple fictif)"],
+    "Soins infirmiers": ["Pansement", "Soins infirmiers"],
+  };
+  type VisitStatus = ClinicData["visits"][number]["status"];
+  for (let m = 1; m <= 12; m++) {
+    for (let k = 0; k < 20; k++) {
+      const patient = data.patients[(m * 2 + k * 3) % data.patients.length]!;
+      const service = settings.services[(m + k * 2) % settings.services.length]!;
+      const dayNum = 2 + ((m * 7 + k * 3) % 27);
+      const hour = 8 + (k % 9);
+      const minutes = (k % 3) * 20;
+      const time = `${String(hour).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+      let status: VisitStatus = "completed";
+      if ((m * 10 + k) % 23 === 0) status = "cancelled";
+      if (m === 12 && k === 18) status = "waiting";
+      if (m === 12 && k === 19) status = "scheduled";
+      const reasons = REASONS[service.name] ?? ["Consultation"];
+      const completed = status === "completed";
+      data.visits.push({
+        id: id(), patientId: patient.id, service: service.name,
+        practitioner: settings.practitioners[(m + k) % settings.practitioners.length]!,
+        scheduledAt: demoAt(demoDay(m, dayNum), time), status,
+        reason: reasons[(m + k) % reasons.length]!,
+        notes: completed && k % 4 === 0 ? "Exemple fictif — aucune donnée médicale réelle." : "",
+        prescription: completed && k % 5 === 0 ? "Ordonnance fictive (exemple)." : "",
+        temperature: completed && k % 3 === 0 ? "36.8" : "",
+        bloodPressure: completed && k % 3 === 0 ? "120/80" : "",
+        weight: completed && k % 3 === 0 ? String(55 + ((m + k) % 30)) : "",
+        createdAt: demoAt(demoDay(m, dayNum), time),
+      });
+    }
   }
-  // La caisse ouvre aujourd'hui à 06:00 avec les espèces déjà en caisse : les
-  // règlements en espèces des jours précédents, non encore versés en banque.
-  // Ainsi le circuit de l'argent se boucle : espèces reçues − espèces dépensées
-  // = espèces attendues en caisse. Les dépenses sont horodatées après
-  // l'ouverture pour appartenir à la session ; l'une d'elles est en espèces
-  // afin que le circuit des sorties de caisse soit visible dans la démo.
-  const sessionOpenedAt = `${today()}T06:00:00.000Z`;
+
+  // Une facture par consultation terminée, TVA 18 % ventilée (HT / TVA / TTC).
+  // Plan de règlement : les 2 dernières factures de décembre restent
+  // impayées, 2 factures restent partielles, 1 sur 12 est soldée en 2 fois.
+  const METHODS = ["cash", "tmoney", "flooz", "bank"] as const;
+  const METHOD_REF: Record<string, string> = { cash: "ESP-2025-", tmoney: "TM-2025-", flooz: "FZ-2025-", bank: "VIR-2025-" };
+  const completedVisits = data.visits.filter((v) => v.status === "completed");
+  let paymentSeq = 0;
+  completedVisits.forEach((visit, i) => {
+    const service = settings.services.find((s) => s.name === visit.service)!;
+    const lines = [{ label: service.name, quantity: 1, unitPrice: service.price }];
+    if (i % 3 === 0) {
+      lines.push(i % 6 === 0
+        ? { label: "Analyses complémentaires", quantity: 1, unitPrice: 3500 }
+        : { label: "Médicaments", quantity: 1, unitPrice: 2500 });
+    }
+    const totals = computeInvoiceTotals(lines, settings.vatRate);
+    const invoiceId = id();
+    const invoiceDate = day(visit.scheduledAt);
+    const isUnpaid = i >= completedVisits.length - 2;
+    const isPartial = i === 40 || i === 75;
+    const twoPayments = !isUnpaid && !isPartial && i % 12 === 5;
+    let paid = 0;
+    const addPayment = (amount: number, date: string, time: string) => {
+      const method = METHODS[paymentSeq % METHODS.length]!;
+      paymentSeq++;
+      data.payments.push({
+        id: id(), invoiceId, patientId: visit.patientId, amount, method,
+        reference: `${METHOD_REF[method]}${String(paymentSeq).padStart(4, "0")}`,
+        requestId: id(),
+        receiptNumber: `REC-2025-${String(paymentSeq).padStart(4, "0")}`,
+        createdAt: demoAt(date, time),
+      });
+    };
+    if (!isUnpaid) {
+      if (isPartial) {
+        const amount = Math.round(totals.total * 0.55);
+        addPayment(amount, invoiceDate, "14:00");
+        paid = amount;
+      } else if (twoPayments) {
+        const first = Math.round(totals.total / 2);
+        addPayment(first, invoiceDate, "14:00");
+        addPayment(totals.total - first, demoAddDays(invoiceDate, 3), "16:00");
+        paid = totals.total;
+      } else {
+        addPayment(totals.total, demoAddDays(invoiceDate, i % 2), "14:00");
+        paid = totals.total;
+      }
+    }
+    data.invoices.push({
+      id: invoiceId, number: `FAC-2025-${String(i + 1).padStart(4, "0")}`,
+      patientId: visit.patientId, visitId: visit.id, service: visit.service, lines,
+      subtotal: totals.subtotal, vatRate: totals.vatRate, vatAmount: totals.vatAmount,
+      total: totals.total, paid,
+      status: paid === 0 ? "unpaid" : paid === totals.total ? "paid" : "partial",
+      createdAt: demoAt(invoiceDate, "11:00"),
+    });
+  });
+
+  // Dépenses mensuelles récurrentes + achats ponctuels ; la TVA déductible
+  // est renseignée sur les consommables et l'équipement (18 %).
+  type ExpenseSpec = {
+    day: number; label: string; supplier: string;
+    category: "supplies" | "salary" | "utilities" | "equipment" | "other";
+    amount: number; method: "cash" | "tmoney" | "flooz" | "bank"; vat: boolean;
+  };
+  const expensesForMonth = (m: number): ExpenseSpec[] => {
+    const list: ExpenseSpec[] = [
+      { day: 5, label: "Électricité", supplier: "Compagnie d'électricité (fictif)", category: "utilities", amount: 10000 + (m % 3) * 2000, method: "bank", vat: false },
+      { day: 8, label: "Eau", supplier: "Compagnie des eaux (fictif)", category: "utilities", amount: 5000, method: "bank", vat: false },
+      { day: 12, label: "Consommables médicaux", supplier: "Fournisseur médical (fictif)", category: "supplies", amount: 20000 + (m % 4) * 5000, method: "bank", vat: true },
+      { day: 28, label: "Salaire — secrétaire", supplier: "Clinique (paie)", category: "salary", amount: 35000, method: "bank", vat: false },
+      { day: 28, label: "Salaire — agent d'entretien", supplier: "Clinique (paie)", category: "salary", amount: 25000, method: "bank", vat: false },
+    ];
+    if (m === 2 || m === 8) list.push({ day: 18, label: "Carburant — groupe électrogène", supplier: "Station-service (fictif)", category: "other", amount: 20000, method: "cash", vat: false });
+    if (m === 3 || m === 11) list.push({ day: 15, label: "Maintenance équipement", supplier: "Technicien (fictif)", category: "equipment", amount: 30000, method: "bank", vat: true });
+    if (m === 5) list.push({ day: 20, label: "Achat tensiomètre", supplier: "Fournisseur médical (fictif)", category: "equipment", amount: 45000, method: "bank", vat: true });
+    if (m === 6) list.push({ day: 10, label: "Papeterie et fournitures de bureau", supplier: "Librairie (fictif)", category: "other", amount: 12000, method: "cash", vat: false });
+    if (m === 4 || m === 9 || m === 12) list.push({ day: m === 12 ? 10 : 22, label: "Produits d'entretien", supplier: "Fournisseur (fictif)", category: "supplies", amount: 10000, method: "cash", vat: false });
+    if (m === 10) list.push({ day: 15, label: "Achat stérilisateur", supplier: "Fournisseur médical (fictif)", category: "equipment", amount: 120000, method: "bank", vat: true });
+    return list;
+  };
+  for (let m = 1; m <= 12; m++) {
+    for (const e of expensesForMonth(m)) {
+      data.expenses.push({
+        id: id(), label: e.label, supplier: e.supplier, category: e.category,
+        amount: e.amount, method: e.method,
+        vatAmount: e.vat ? Math.round((e.amount * 18) / 100) : 0,
+        createdAt: demoAt(demoDay(m, e.day), "10:00"),
+      });
+    }
+  }
+
+  // La caisse de décembre s'ouvre le 1er décembre à 06:00 avec les espèces
+  // déjà en caisse : règlements en espèces de janvier à novembre, moins les
+  // dépenses en espèces de la même période. Ainsi le circuit de l'argent se
+  // boucle : espèces reçues − espèces dépensées = espèces attendues en caisse.
   const cashBeforeSession = data.payments
-    .filter((p) => p.method === "cash" && p.createdAt < sessionOpenedAt)
-    .reduce((s, p) => s + p.amount, 0);
-  data.expenses.push(
-    { id: id(), label: "Consommables médicaux", supplier: "Fournisseur de démonstration", category: "supplies", amount: 12000, method: "bank", createdAt: `${today()}T09:00:00.000Z` },
-    { id: id(), label: "Électricité", supplier: "Exemple fictif", category: "utilities", amount: 5000, method: "cash", createdAt: `${today()}T10:00:00.000Z` },
-  );
-  data.cashSession = { isOpen: true, openingBalance: cashBeforeSession, openedAt: sessionOpenedAt, closedAt: "", closingBalance: 0 };
+    .filter((p) => p.method === "cash" && p.createdAt < SESSION_OPEN)
+    .reduce((s, p) => s + p.amount, 0)
+    - data.expenses
+      .filter((e) => e.method === "cash" && e.createdAt < SESSION_OPEN)
+      .reduce((s, e) => s + e.amount, 0);
+  data.cashSession = { isOpen: true, openingBalance: cashBeforeSession, openedAt: SESSION_OPEN, closedAt: "", closingBalance: 0 };
+
+  // Activité et journal d'audit fictifs, construits à partir des données
+  // générées (numéros et dates réels), du plus récent au plus ancien.
+  const firstPatient = data.patients[0]!;
+  const firstInvoice = data.invoices[0]!;
+  const midInvoice = data.invoices[Math.floor(data.invoices.length / 2)]!;
+  const lastInvoice = data.invoices[data.invoices.length - 1]!;
+  const firstPayment = data.payments[0]!;
+  const lastPayment = data.payments[data.payments.length - 1]!;
+  const midPayment = data.payments[Math.floor(data.payments.length / 2)]!;
+  const sterilizer = data.expenses.find((e) => e.label === "Achat stérilisateur")!;
+  const octExpense = data.expenses.find((e) => e.createdAt.startsWith("2025-10"))!;
   data.activity = [
-    { id: id(), kind: "payment", label: "Règlement enregistré — démonstration", createdAt },
-    { id: id(), kind: "patient", label: "Dossiers patients fictifs créés", createdAt },
-  ];
-  // Journal d'audit fictif, cohérent avec les données de démonstration.
+    { kind: "payment", label: "Règlements de décembre — démonstration", createdAt: lastPayment.createdAt },
+    { kind: "cash", label: "Caisse de décembre ouverte", createdAt: SESSION_OPEN },
+    { kind: "expense", label: "Dépenses de la clinique — exercice 2025", createdAt: octExpense.createdAt },
+    { kind: "payment", label: "Règlements enregistrés — démonstration", createdAt: midPayment.createdAt },
+    { kind: "invoice", label: "Factures de l'exercice 2025", createdAt: firstInvoice.createdAt },
+    { kind: "patient", label: "Dossiers patients fictifs créés — exercice 2025", createdAt: firstPatient.createdAt },
+  ]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((a) => ({ id: id(), ...a }));
   data.auditLog = [
-    { id: id(), createdAt, actorId: "demo", actorLabel: "Démonstration", action: "payment.create", entity: "payment", recordId: "REC-1", detail: "Règlement REC-1 — 15 000 FCFA" },
-    { id: id(), createdAt, actorId: "demo", actorLabel: "Démonstration", action: "patient.create", entity: "patient", recordId: "PAT-0001", detail: "Dossier PAT-0001 créé" },
-    { id: id(), createdAt, actorId: "demo", actorLabel: "Démonstration", action: "cash.open", entity: "cash", recordId: "session", detail: "Caisse ouverte" },
-  ];
+    { action: "invoice.create", entity: "invoice", recordId: lastInvoice.number, detail: `Facture ${lastInvoice.number} créée`, createdAt: lastInvoice.createdAt },
+    { action: "payment.create", entity: "payment", recordId: lastPayment.receiptNumber, detail: `Règlement ${lastPayment.receiptNumber} — démonstration`, createdAt: lastPayment.createdAt },
+    { action: "cash.open", entity: "cash", recordId: "session", detail: "Caisse de décembre ouverte", createdAt: SESSION_OPEN },
+    { action: "expense.create", entity: "expense", recordId: sterilizer.label, detail: `Dépense enregistrée — ${sterilizer.label}`, createdAt: sterilizer.createdAt },
+    { action: "invoice.create", entity: "invoice", recordId: midInvoice.number, detail: `Facture ${midInvoice.number} créée`, createdAt: midInvoice.createdAt },
+    { action: "payment.create", entity: "payment", recordId: firstPayment.receiptNumber, detail: `Règlement ${firstPayment.receiptNumber} — démonstration`, createdAt: firstPayment.createdAt },
+    { action: "invoice.create", entity: "invoice", recordId: firstInvoice.number, detail: `Facture ${firstInvoice.number} créée`, createdAt: firstInvoice.createdAt },
+    { action: "patient.create", entity: "patient", recordId: firstPatient.number, detail: `Dossier ${firstPatient.number} créé`, createdAt: firstPatient.createdAt },
+  ]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((a) => ({ id: id(), actorId: "demo", actorLabel: "Démonstration", ...a }));
   return data;
+}
+
+/**
+ * Dernier jour d'un mois AAAA-MM, au format AAAA-MM-JJ.
+ */
+export function lastDayOfMonth(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+/**
+ * Mois affiché du tableau de bord — retombée « dernier mois avec des
+ * données » (Cap, 3 déc. 2026) : le mois courant quand il contient une
+ * activité (règlement, dépense, facture ou consultation), sinon le
+ * dernier mois avec une activité. Sans aucune donnée, le mois courant.
+ * Générale, pas limitée à la démo : une vraie clinique dont le mois
+ * courant est vide voit son dernier mois actif, étiqueté comme tel —
+ * il n'est jamais présenté comme le mois courant.
+ */
+export function displayMonth(data: ClinicData): { month: string; isFallback: boolean } {
+  const current = today().slice(0, 7);
+  const months = new Set<string>();
+  for (const p of data.payments) months.add(p.createdAt.slice(0, 7));
+  for (const e of data.expenses) months.add(e.createdAt.slice(0, 7));
+  for (const i of data.invoices) months.add(i.createdAt.slice(0, 7));
+  for (const v of data.visits) months.add(v.scheduledAt.slice(0, 7));
+  if (months.has(current)) return { month: current, isFallback: false };
+  const sorted = [...months].sort();
+  const last = sorted[sorted.length - 1];
+  if (!last) return { month: current, isFallback: false };
+  return { month: last, isFallback: true };
 }
 
 export function dashboard(data: ClinicData) {
   const current = today();
-  const month = current.slice(0, 7);
+  const { month, isFallback: monthIsFallback } = displayMonth(data);
   const sum = <T extends { amount: number }>(items: T[]) => items.reduce((n, i) => n + i.amount, 0);
   const visitsToday = data.visits.filter(v => day(v.scheduledAt) === current && v.status !== "cancelled");
+  // Graphique « période récente » : 7 derniers jours. En retombée, ancré
+  // sur la fin du mois affiché (31 déc. 2025 pour la démo) ; sinon sur
+  // aujourd'hui, comme avant.
+  const anchor = monthIsFallback ? lastDayOfMonth(month) : current;
   return {
     patientsTotal: data.patients.length,
     patientsToday: data.patients.filter(p => day(p.createdAt) === current).length,
@@ -170,8 +385,10 @@ export function dashboard(data: ClinicData) {
     receiptsMonth: sum(data.payments.filter(p => p.createdAt.startsWith(month))),
     expensesMonth: sum(data.expenses.filter(e => e.createdAt.startsWith(month))),
     unpaidTotal: data.invoices.reduce((n, i) => n + i.total - i.paid, 0),
+    month,
+    monthIsFallback,
     revenue: Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
+      const d = new Date(`${anchor}T00:00:00.000Z`);
       d.setUTCDate(d.getUTCDate() - (6 - i));
       const date = day(d.toISOString());
       return { date, receipts: sum(data.payments.filter(p => day(p.createdAt) === date)), expenses: sum(data.expenses.filter(e => day(e.createdAt) === date)) };

@@ -6,7 +6,7 @@ import { ArrowRight, Clock, Activity as ActivityIcon, Receipt, LogIn } from "luc
 import { useTrialStatus, useWorkspace } from "@/hooks/use-clinic";
 import { Empty, ErrorState, PageHeader, PageSkeleton, Stat, VisitBadge } from "@/components/kit";
 import { TrialBanner, TrialExpiredPanel, TrialStartCard } from "@/components/trial";
-import { fDate, fTime, fcfa, fullName, num, remaining, todayKey, dayKey, fDateTime } from "@/lib/fmt";
+import { fDate, fMonth, fTime, fcfa, fullName, num, remaining, todayKey, dayKey, fDateTime } from "@/lib/fmt";
 
 export default function Dashboard() {
   const wsq = useWorkspace();
@@ -82,7 +82,7 @@ export default function Dashboard() {
           <div className="flex flex-wrap justify-between gap-3 mb-4">
             <div>
               <h3 className="font-semibold">Recettes et dépenses</h3>
-              <p className="text-xs text-muted-foreground">Période récente, en FCFA</p>
+              <p className="text-xs text-muted-foreground">{d.monthIsFallback ? `${fMonth(d.month)} — dernier mois avec des données, en FCFA` : "Période récente, en FCFA"}</p>
             </div>
             <div className="flex gap-5 text-right">
               <div><div className="label-s">Recettes du mois</div><div className="num font-semibold text-lagoon">{fcfa(d.receiptsMonth)}</div></div>

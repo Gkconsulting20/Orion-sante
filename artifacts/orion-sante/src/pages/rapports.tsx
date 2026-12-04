@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/hooks/use-clinic";
 import { ErrorState, Field, PageHeader, PageSkeleton, Stat } from "@/components/kit";
-import { CATEGORY, INVOICE_STATUS, METHOD, addDays, dayKey, expenseVatAmount, fcfa, fullName, invoiceVat, remaining, todayKey, vatLabel } from "@/lib/fmt";
+import { CATEGORY, INVOICE_STATUS, METHOD, addDays, dayKey, expenseVatAmount, fcfa, fMonth, fullName, invoiceVat, monthEnd, monthKey, remaining, todayKey, vatLabel } from "@/lib/fmt";
 
 function csv(name: string, header: string[], rows: (string | number)[][]) {
   const esc = (v: string | number) => {
@@ -40,6 +40,32 @@ export default function Rapports() {
   const t = todayKey();
   const [from, setFrom] = useState(`${t.slice(0, 7)}-01`);
   const [to, setTo] = useState(t);
+  // Retombée « dernier mois avec des données » (Cap, 3 déc. 2026) : quand
+  // le mois courant est vide, la période par défaut devient le dernier
+  // mois avec des données — étiquetée comme telle. Le visiteur garde la
+  // main : toute modification manuelle annule la retombée.
+  const [touched, setTouched] = useState(false);
+  const [fallbackMonth, setFallbackMonth] = useState<string | null>(null);
+  const lastDataMonth = useMemo(() => {
+    if (!ws) return null;
+    const cur = t.slice(0, 7);
+    const months = new Set<string>();
+    for (const p of ws.payments) months.add(monthKey(p.createdAt));
+    for (const e of ws.expenses) months.add(monthKey(e.createdAt));
+    for (const i of ws.invoices) months.add(monthKey(i.createdAt));
+    if (months.has(cur)) return null;
+    const sorted = [...months].sort();
+    const last = sorted[sorted.length - 1];
+    return last && last < cur ? last : null;
+  }, [ws, t]);
+  useEffect(() => {
+    if (ws && lastDataMonth && !touched && !fallbackMonth) {
+      setFrom(`${lastDataMonth}-01`);
+      setTo(monthEnd(lastDataMonth));
+      setFallbackMonth(lastDataMonth);
+    }
+  }, [ws, lastDataMonth, touched, fallbackMonth]);
+  const changeRange = (f: string, tt: string) => { setTouched(true); setFallbackMonth(null); setFrom(f); setTo(tt); };
 
   const r = useMemo(() => {
     if (!ws) return null;
@@ -97,14 +123,17 @@ export default function Rapports() {
         } />
 
       <div className="panel p-4 mb-4 flex flex-wrap gap-3 items-end rise">
-        <Field label="Du"><input type="date" className="field" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} data-testid="input-report-from" /></Field>
-        <Field label="Au"><input type="date" className="field" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} data-testid="input-report-to" /></Field>
+        <Field label="Du"><input type="date" className="field" value={from} max={to} onChange={(e) => e.target.value && changeRange(e.target.value, to)} data-testid="input-report-from" /></Field>
+        <Field label="Au"><input type="date" className="field" value={to} min={from} onChange={(e) => e.target.value && changeRange(from, e.target.value)} data-testid="input-report-to" /></Field>
         <div className="flex flex-wrap gap-1.5">
           {presets.map((p) => (
-            <button key={p.label} onClick={() => { setFrom(p.f); setTo(p.t); }} className={`text-xs px-3 py-2 rounded-lg transition ${from === p.f && to === p.t ? "bg-ink text-primary-foreground" : "bg-secondary hover:brightness-95"}`} data-testid={`button-preset-${p.label}`}>{p.label}</button>
+            <button key={p.label} onClick={() => changeRange(p.f, p.t)} className={`text-xs px-3 py-2 rounded-lg transition ${from === p.f && to === p.t ? "bg-ink text-primary-foreground" : "bg-secondary hover:brightness-95"}`} data-testid={`button-preset-${p.label}`}>{p.label}</button>
           ))}
         </div>
       </div>
+      {fallbackMonth && (
+        <p className="text-xs text-muted-foreground -mt-2 mb-4 flex gap-2 items-start" data-testid="report-fallback-note"><Info className="size-3.5 mt-0.5 shrink-0" /> Période par défaut : {fMonth(fallbackMonth)} — dernier mois avec des données. Modifiez les dates ou utilisez les raccourcis pour voir une autre période.</p>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
         <Stat label="Encaissé" value={fcfa(r.receipts)} tone="lagoon" hint={`${r.pays.length} reçu(s)`} />

@@ -708,7 +708,7 @@ components:
         count: { type: integer }
     Dashboard:
       type: object
-      required: [patientsTotal, patientsToday, visitsToday, waitingToday, receiptsToday, receiptsMonth, unpaidTotal, expensesMonth, revenue, services]
+      required: [patientsTotal, patientsToday, visitsToday, waitingToday, receiptsToday, receiptsMonth, unpaidTotal, expensesMonth, revenue, services, month, monthIsFallback]
       properties:
         patientsTotal: { type: integer }
         patientsToday: { type: integer }
@@ -718,6 +718,12 @@ components:
         receiptsMonth: { type: integer }
         unpaidTotal: { type: integer }
         expensesMonth: { type: integer }
+        # Mois affiché du tableau de bord (retombée « dernier mois avec des
+        # données », Cap, 3 déc. 2026) : le mois courant quand il a de
+        # l'activité, sinon le dernier mois avec des données (AAAA-MM) ;
+        # monthIsFallback dit si le mois affiché est une retombée.
+        month: { type: string }
+        monthIsFallback: { type: boolean }
         revenue:
           type: array
           items: { $ref: "#/components/schemas/RevenuePoint" }

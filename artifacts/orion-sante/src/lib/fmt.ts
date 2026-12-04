@@ -38,6 +38,17 @@ export const addDays = (key: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 export const monthKey = (iso: string) => dayKey(iso).slice(0, 7);
+/** Libellé court d'un mois AAAA-MM : « déc. 2025 ». */
+export const fMonth = (month: string) => {
+  const d = new Date(`${month}-01T00:00:00Z`);
+  return isNaN(d.getTime()) ? month : d.toLocaleDateString(LOC, { timeZone: TZ, month: "short", year: "numeric" });
+};
+/** Dernier jour d'un mois AAAA-MM : « 2025-12-31 ». */
+export const monthEnd = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return "";
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
 
 export const toLocalInput = (iso?: string) => {
   const d = safe(iso);

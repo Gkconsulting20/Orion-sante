@@ -376,6 +376,8 @@ export interface Dashboard {
   receiptsMonth: number;
   unpaidTotal: number;
   expensesMonth: number;
+  month: string;
+  monthIsFallback: boolean;
   revenue: RevenuePoint[];
   services: ServiceTotal[];
 }

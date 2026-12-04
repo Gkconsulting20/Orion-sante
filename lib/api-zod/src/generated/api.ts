@@ -248,6 +248,8 @@ export const GetWorkspaceResponse = zod.object({
   "receiptsMonth": zod.number().int(),
   "unpaidTotal": zod.number().int(),
   "expensesMonth": zod.number().int(),
+  "month": zod.string(),
+  "monthIsFallback": zod.boolean(),
   "revenue": zod.array(zod.object({
   "date": zod.string(),
   "receipts": zod.number().int(),
@@ -277,6 +279,8 @@ export const GetDashboardResponse = zod.object({
   "receiptsMonth": zod.number().int(),
   "unpaidTotal": zod.number().int(),
   "expensesMonth": zod.number().int(),
+  "month": zod.string(),
+  "monthIsFallback": zod.boolean(),
   "revenue": zod.array(zod.object({
   "date": zod.string(),
   "receipts": zod.number().int(),
