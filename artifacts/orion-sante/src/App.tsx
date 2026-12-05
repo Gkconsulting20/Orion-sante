@@ -157,7 +157,36 @@ function ClinicDataProviders() {
 
 function AuthScopedClinicData() {
   const { userId, isLoaded } = useAuth();
-  if (!isLoaded) return <div role="status" className="p-6 text-muted-foreground">Chargement…</div>;
+  // Garde-fou (5 déc. 2026) : l'application ne doit jamais rester
+  // indéfiniment sur « Chargement… » si Clerk ne se résout pas (proxy
+  // bloqué, réseau lent). Après 12 s sans session, on l'explique et on
+  // propose de réessayer, au lieu d'une page blanche sans recours.
+  const [authTimedOut, setAuthTimedOut] = useState(false);
+  useEffect(() => {
+    if (isLoaded) return;
+    const timer = setTimeout(() => setAuthTimedOut(true), 12000);
+    return () => clearTimeout(timer);
+  }, [isLoaded]);
+  if (!isLoaded) {
+    if (authTimedOut) {
+      return (
+        <div role="alert" className="p-6 max-w-md mx-auto mt-16 text-center">
+          <p className="font-semibold">La connexion prend trop de temps.</p>
+          <p className="text-muted-foreground mt-2">
+            Le service d'authentification ne répond pas. Vérifiez votre connexion puis réessayez.
+          </p>
+          <button
+            type="button"
+            className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            onClick={() => window.location.reload()}
+          >
+            Réessayer
+          </button>
+        </div>
+      );
+    }
+    return <div role="status" className="p-6 text-muted-foreground">Chargement…</div>;
+  }
   // clear() alone leaves active query observers displaying their previous
   // results. Remount consumers, forms and printable documents for each identity.
   return <ClinicDataProviders key={userId ?? "anonymous-demo"} />;
