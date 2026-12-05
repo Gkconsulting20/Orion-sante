@@ -82,7 +82,14 @@ export function PatientDialog({ open, onOpenChange, patient, onSaved }: Base & {
       setF(patient ? { firstName: patient.firstName, lastName: patient.lastName, sex: patient.sex, birthDate: patient.birthDate.slice(0, 10), phone: patient.phone, address: patient.address, emergencyContact: patient.emergencyContact, allergies: patient.allergies, consentGiven: patient.consentGiven ?? false, consentDate: patient.consentDate?.slice(0, 10) ?? "", consentMethod: patient.consentMethod ?? "oral" } : emptyPatient);
     }
   }, [open, patient]);
-  const set = (k: keyof PatientInput, v: string) => setF((s) => ({ ...s, [k]: v }));
+  // Un message d'erreur de validation ne survit pas à la correction du
+  // champ : avant, « Date de naissance invalide. » restait affiché alors
+  // que la date était devenue valide, et la création n'aboutissait qu'à
+  // la deuxième tentative.
+  const set = (k: keyof PatientInput, v: string) => {
+    setError("");
+    setF((s) => ({ ...s, [k]: v }));
+  };
   const pending = create.isPending || update.isPending;
 
   async function submit(e: FormEvent) {

@@ -1,6 +1,6 @@
 /**
  * Reset nocturne de la démo fixe Santé (Cap, 4 déc. 2026) : restaure la
- * colonne `data` de la clinique `demo:shared` depuis le seed 2025 complet
+ * colonne `data` de la clinique `demo:shared` depuis le seed 2026 complet
  * (initialData(true)). UPDATE uniquement : ne crée ni ne supprime aucune
  * ligne. Si la ligne n'existe pas, le script échoue sans rien modifier
  * (elle sera créée au prochain accès anonyme, avec le même seed).

@@ -99,9 +99,9 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     auditLog: [],
   };
   if (!isDemo) return data;
-  // Exercice de démonstration 2025 (Cap, 3 déc. 2026) : une année complète
+  // Exercice de démonstration 2026 (Cap, 3 déc. 2026) : une année complète
   // d'activité pour une clinique privée fictive de Lomé, en dates fixes
-  // (1er janvier – 31 décembre 2025) — 15 patients, ~20 consultations par
+  // (1er janvier – 31 décembre 2026) — 15 patients, ~20 consultations par
   // mois, factures avec TVA 18 % visible (HT / TVA / TTC), règlements par
   // tous les modes (espèces, TMoney, Flooz, virement), dépenses mensuelles,
   // caisse de décembre et rapports. Démo complète (Cap, 4 déc. 2026) :
@@ -112,39 +112,39 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
   // moins les dépenses en espèces de la même période, de sorte que le
   // solde de caisse attendu se boucle.
   const demoDay = (month: number, day: number) =>
-    `2025-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   const demoAt = (date: string, time: string) => `${date}T${time}:00.000Z`;
-  // Ajoute des jours à une date AAAA-MM-JJ, plafonné au 31 décembre 2025.
+  // Ajoute des jours à une date AAAA-MM-JJ, plafonné au 31 décembre 2026.
   const demoAddDays = (date: string, days: number) => {
     const dt = new Date(`${date}T00:00:00.000Z`);
     dt.setUTCDate(dt.getUTCDate() + days);
     const out = dt.toISOString().slice(0, 10);
-    return out > "2025-12-31" ? "2025-12-31" : out;
+    return out > "2026-12-31" ? "2026-12-31" : out;
   };
-  const SESSION_OPEN = "2025-12-01T06:00:00.000Z";
+  const SESSION_OPEN = "2026-12-01T06:00:00.000Z";
 
-  // 15 patients fictifs, inscrits de janvier à décembre 2025, consentements
+  // 15 patients fictifs, inscrits de janvier à décembre 2026, consentements
   // variés : écrit, oral, absent.
   const demoPatients: Array<{
     firstName: string; lastName: string; sex: "F" | "M"; birthDate: string;
     phone: string; address: string; emergencyContact: string; allergies: string;
     consent: "écrit" | "oral" | null; registered: string;
   }> = [
-    { firstName: "Afi", lastName: "Mensah", sex: "F", birthDate: "1992-05-14", phone: "+228 90 00 00 01", address: "Lomé — Hédzranawoé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "Pénicilline (exemple fictif)", consent: "écrit", registered: "2025-01-08" },
-    { firstName: "Kossi", lastName: "Lawson", sex: "M", birthDate: "1984-09-20", phone: "+228 90 00 00 02", address: "Agoè (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-01-15" },
-    { firstName: "Akouvi", lastName: "Amégan", sex: "F", birthDate: "2018-03-08", phone: "+228 90 00 00 03", address: "Adidogomé (données fictives)", emergencyContact: "Parent de démonstration", allergies: "", consent: "oral", registered: "2025-02-03" },
-    { firstName: "Yao", lastName: "Kpeglo", sex: "M", birthDate: "1978-11-02", phone: "+228 90 00 00 04", address: "Bè (données fictives)", emergencyContact: "", allergies: "", consent: "écrit", registered: "2025-02-20" },
-    { firstName: "Adjoa", lastName: "Sossou", sex: "F", birthDate: "1995-07-25", phone: "+228 90 00 00 05", address: "Nyékonakpoè (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "oral", registered: "2025-03-05" },
-    { firstName: "Komlan", lastName: "Aziadzi", sex: "M", birthDate: "1968-01-30", phone: "+228 90 00 00 06", address: "Tokoin (données fictives)", emergencyContact: "", allergies: "Aspirine (exemple fictif)", consent: "écrit", registered: "2025-03-18" },
-    { firstName: "Esi", lastName: "Dossou", sex: "F", birthDate: "2001-04-12", phone: "+228 90 00 00 07", address: "Kégué (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-04-09" },
-    { firstName: "Mawuli", lastName: "Gbekou", sex: "M", birthDate: "1989-12-05", phone: "+228 90 00 00 08", address: "Amoutivé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "oral", registered: "2025-05-14" },
-    { firstName: "Abla", lastName: "Kpatcha", sex: "F", birthDate: "1975-06-19", phone: "+228 90 00 00 09", address: "Agoè-Nyivé (données fictives)", emergencyContact: "", allergies: "", consent: "écrit", registered: "2025-06-02" },
-    { firstName: "Sénam", lastName: "Agbeko", sex: "M", birthDate: "2010-08-23", phone: "+228 90 00 00 10", address: "Baguida (données fictives)", emergencyContact: "Parent de démonstration", allergies: "", consent: "oral", registered: "2025-07-11" },
-    { firstName: "Kafui", lastName: "Tsolenyanu", sex: "F", birthDate: "1998-02-14", phone: "+228 90 00 00 11", address: "Anfamé (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-08-07" },
-    { firstName: "Edem", lastName: "Kossi", sex: "M", birthDate: "1959-10-31", phone: "+228 90 00 00 12", address: "Hédzranawoé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "écrit", registered: "2025-09-16" },
-    { firstName: "Ama", lastName: "Hounkpe", sex: "F", birthDate: "1986-03-27", phone: "+228 90 00 00 13", address: "Tokoin-Wuiti (données fictives)", emergencyContact: "", allergies: "", consent: "oral", registered: "2025-10-21" },
-    { firstName: "Kwame", lastName: "Djobo", sex: "M", birthDate: "1993-09-09", phone: "+228 90 00 00 14", address: "Adidogomé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "écrit", registered: "2025-11-12" },
-    { firstName: "Yao", lastName: "Agbessi", sex: "M", birthDate: "1980-04-17", phone: "+228 90 00 00 15", address: "Bè (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2025-12-03" },
+    { firstName: "Afi", lastName: "Mensah", sex: "F", birthDate: "1992-05-14", phone: "+228 90 00 00 01", address: "Lomé — Hédzranawoé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "Pénicilline (exemple fictif)", consent: "écrit", registered: "2026-01-08" },
+    { firstName: "Kossi", lastName: "Lawson", sex: "M", birthDate: "1984-09-20", phone: "+228 90 00 00 02", address: "Agoè (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2026-01-15" },
+    { firstName: "Akouvi", lastName: "Amégan", sex: "F", birthDate: "2018-03-08", phone: "+228 90 00 00 03", address: "Adidogomé (données fictives)", emergencyContact: "Parent de démonstration", allergies: "", consent: "oral", registered: "2026-02-03" },
+    { firstName: "Yao", lastName: "Kpeglo", sex: "M", birthDate: "1978-11-02", phone: "+228 90 00 00 04", address: "Bè (données fictives)", emergencyContact: "", allergies: "", consent: "écrit", registered: "2026-02-20" },
+    { firstName: "Adjoa", lastName: "Sossou", sex: "F", birthDate: "1995-07-25", phone: "+228 90 00 00 05", address: "Nyékonakpoè (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "oral", registered: "2026-03-05" },
+    { firstName: "Komlan", lastName: "Aziadzi", sex: "M", birthDate: "1968-01-30", phone: "+228 90 00 00 06", address: "Tokoin (données fictives)", emergencyContact: "", allergies: "Aspirine (exemple fictif)", consent: "écrit", registered: "2026-03-18" },
+    { firstName: "Esi", lastName: "Dossou", sex: "F", birthDate: "2001-04-12", phone: "+228 90 00 00 07", address: "Kégué (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2026-04-09" },
+    { firstName: "Mawuli", lastName: "Gbekou", sex: "M", birthDate: "1989-12-05", phone: "+228 90 00 00 08", address: "Amoutivé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "oral", registered: "2026-05-14" },
+    { firstName: "Abla", lastName: "Kpatcha", sex: "F", birthDate: "1975-06-19", phone: "+228 90 00 00 09", address: "Agoè-Nyivé (données fictives)", emergencyContact: "", allergies: "", consent: "écrit", registered: "2026-06-02" },
+    { firstName: "Sénam", lastName: "Agbeko", sex: "M", birthDate: "2010-08-23", phone: "+228 90 00 00 10", address: "Baguida (données fictives)", emergencyContact: "Parent de démonstration", allergies: "", consent: "oral", registered: "2026-07-11" },
+    { firstName: "Kafui", lastName: "Tsolenyanu", sex: "F", birthDate: "1998-02-14", phone: "+228 90 00 00 11", address: "Anfamé (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2026-08-07" },
+    { firstName: "Edem", lastName: "Kossi", sex: "M", birthDate: "1959-10-31", phone: "+228 90 00 00 12", address: "Hédzranawoé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "écrit", registered: "2026-09-16" },
+    { firstName: "Ama", lastName: "Hounkpe", sex: "F", birthDate: "1986-03-27", phone: "+228 90 00 00 13", address: "Tokoin-Wuiti (données fictives)", emergencyContact: "", allergies: "", consent: "oral", registered: "2026-10-21" },
+    { firstName: "Kwame", lastName: "Djobo", sex: "M", birthDate: "1993-09-09", phone: "+228 90 00 00 14", address: "Adidogomé (données fictives)", emergencyContact: "Contact de démonstration", allergies: "", consent: "écrit", registered: "2026-11-12" },
+    { firstName: "Yao", lastName: "Agbessi", sex: "M", birthDate: "1980-04-17", phone: "+228 90 00 00 15", address: "Bè (données fictives)", emergencyContact: "", allergies: "", consent: null, registered: "2026-12-03" },
   ];
   data.patients = demoPatients.map((p, i) => ({
     id: id(), number: `PAT-${String(i + 1).padStart(4, "0")}`,
@@ -182,7 +182,13 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     for (let k = 0; k < 20; k++) {
       const patient = data.patients[(m * 2 + k * 3) % data.patients.length]!;
       const service = settings.services[(m + k * 2) % settings.services.length]!;
-      const dayNum = 2 + ((m * 7 + k * 3) % 27);
+      // Un jour DISTINCT par consultation dans le mois : l'ancienne formule
+      // (m*7 + k*3) % 27 avait une période de 9 en k, donc k et k+9
+      // tombaient le même jour à la même heure avec le même praticien —
+      // jusqu'à 3 consultations à la même minute, et l'historique semblait
+      // afficher chaque consultation en double. Ici (m*3 + k) % 26 donne
+      // 20 jours distincts pour k = 0..19 : plus aucune collision d'horaire.
+      const dayNum = 2 + ((m * 3 + k) % 26);
       const hour = 8 + (k % 9);
       const minutes = (k % 3) * 20;
       const time = `${String(hour).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
@@ -212,11 +218,11 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
   // l'exercice — pour montrer tous les statuts (programmé, en attente,
   // en consultation). Visites non terminées : aucune facture n'est créée.
   const extraVisits: Array<{ day: string; time: string; status: VisitStatus; patient: number; service: number; practitioner: number }> = [
-    { day: "2025-12-29", time: "09:00", status: "scheduled", patient: 0, service: 0, practitioner: 0 },
-    { day: "2025-12-30", time: "10:30", status: "waiting", patient: 5, service: 3, practitioner: 1 },
-    { day: "2025-12-30", time: "14:00", status: "in_progress", patient: 9, service: 1, practitioner: 2 },
-    { day: "2025-12-31", time: "09:30", status: "scheduled", patient: 3, service: 5, practitioner: 0 },
-    { day: "2025-12-31", time: "11:00", status: "in_progress", patient: 12, service: 2, practitioner: 1 },
+    { day: "2026-12-29", time: "09:00", status: "scheduled", patient: 0, service: 0, practitioner: 0 },
+    { day: "2026-12-30", time: "10:30", status: "waiting", patient: 5, service: 3, practitioner: 1 },
+    { day: "2026-12-30", time: "14:00", status: "in_progress", patient: 9, service: 1, practitioner: 2 },
+    { day: "2026-12-31", time: "09:30", status: "scheduled", patient: 3, service: 5, practitioner: 0 },
+    { day: "2026-12-31", time: "11:00", status: "in_progress", patient: 12, service: 2, practitioner: 1 },
   ];
   for (const e of extraVisits) {
     const patient = data.patients[e.patient]!;
@@ -240,7 +246,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
   // Plan de règlement : les 2 dernières factures de décembre restent
   // impayées, 2 factures restent partielles, 1 sur 12 est soldée en 2 fois.
   const METHODS = ["cash", "tmoney", "flooz", "bank"] as const;
-  const METHOD_REF: Record<string, string> = { cash: "ESP-2025-", tmoney: "TM-2025-", flooz: "FZ-2025-", bank: "VIR-2025-" };
+  const METHOD_REF: Record<string, string> = { cash: "ESP-2026-", tmoney: "TM-2026-", flooz: "FZ-2026-", bank: "VIR-2026-" };
   const completedVisits = data.visits.filter((v) => v.status === "completed");
   let paymentSeq = 0;
   completedVisits.forEach((visit, i) => {
@@ -265,7 +271,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
         id: id(), invoiceId, patientId: visit.patientId, amount, method,
         reference: `${METHOD_REF[method]}${String(paymentSeq).padStart(4, "0")}`,
         requestId: id(),
-        receiptNumber: `REC-2025-${String(paymentSeq).padStart(4, "0")}`,
+        receiptNumber: `REC-2026-${String(paymentSeq).padStart(4, "0")}`,
         createdAt: demoAt(date, time),
       });
     };
@@ -285,7 +291,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
       }
     }
     data.invoices.push({
-      id: invoiceId, number: `FAC-2025-${String(i + 1).padStart(4, "0")}`,
+      id: invoiceId, number: `FAC-2026-${String(i + 1).padStart(4, "0")}`,
       patientId: visit.patientId, visitId: visit.id, service: visit.service, lines,
       subtotal: totals.subtotal, vatRate: totals.vatRate, vatAmount: totals.vatAmount,
       total: totals.total, paid,
@@ -350,16 +356,16 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
   const lastPayment = data.payments[data.payments.length - 1]!;
   const midPayment = data.payments[Math.floor(data.payments.length / 2)]!;
   const sterilizer = data.expenses.find((e) => e.label === "Achat stérilisateur")!;
-  const octExpense = data.expenses.find((e) => e.createdAt.startsWith("2025-10"))!;
-  const juneVisit = data.visits.find((v) => v.scheduledAt.startsWith("2025-06") && v.status === "completed")!;
-  const julyVisit = data.visits.find((v) => v.scheduledAt.startsWith("2025-07") && v.status === "completed")!;
+  const octExpense = data.expenses.find((e) => e.createdAt.startsWith("2026-10"))!;
+  const juneVisit = data.visits.find((v) => v.scheduledAt.startsWith("2026-06") && v.status === "completed")!;
+  const julyVisit = data.visits.find((v) => v.scheduledAt.startsWith("2026-07") && v.status === "completed")!;
   data.activity = [
     { kind: "payment", label: "Règlements de décembre — démonstration", createdAt: lastPayment.createdAt },
     { kind: "cash", label: "Caisse de décembre ouverte", createdAt: SESSION_OPEN },
-    { kind: "expense", label: "Dépenses de la clinique — exercice 2025", createdAt: octExpense.createdAt },
+    { kind: "expense", label: "Dépenses de la clinique — exercice 2026", createdAt: octExpense.createdAt },
     { kind: "payment", label: "Règlements enregistrés — démonstration", createdAt: midPayment.createdAt },
-    { kind: "invoice", label: "Factures de l'exercice 2025", createdAt: firstInvoice.createdAt },
-    { kind: "patient", label: "Dossiers patients fictifs créés — exercice 2025", createdAt: firstPatient.createdAt },
+    { kind: "invoice", label: "Factures de l'exercice 2026", createdAt: firstInvoice.createdAt },
+    { kind: "patient", label: "Dossiers patients fictifs créés — exercice 2026", createdAt: firstPatient.createdAt },
   ]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((a) => ({ id: id(), ...a }));
@@ -376,13 +382,13 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     // couvertes. Restent sans entrée, faute de référent cohérent : la
     // suppression d'un dossier ou d'un membre (aucun dossier ni membre
     // supprimé dans la démo) et la clôture de caisse (session ouverte).
-    { action: "patient.update", entity: "patient", recordId: data.patients[4]!.number, detail: `Dossier ${data.patients[4]!.number} mis à jour`, createdAt: demoAt("2025-06-15", "10:00") },
-    { action: "patient.export", entity: "patient", recordId: data.patients[1]!.number, detail: `Export des données du dossier ${data.patients[1]!.number}`, createdAt: demoAt("2025-09-20", "15:00") },
+    { action: "patient.update", entity: "patient", recordId: data.patients[4]!.number, detail: `Dossier ${data.patients[4]!.number} mis à jour`, createdAt: demoAt("2026-06-15", "10:00") },
+    { action: "patient.export", entity: "patient", recordId: data.patients[1]!.number, detail: `Export des données du dossier ${data.patients[1]!.number}`, createdAt: demoAt("2026-09-20", "15:00") },
     { action: "visit.create", entity: "visit", recordId: juneVisit.id, detail: `Consultation enregistrée — ${juneVisit.service}`, createdAt: juneVisit.createdAt },
     { action: "visit.update", entity: "visit", recordId: julyVisit.id, detail: `Consultation mise à jour — ${julyVisit.service}`, createdAt: julyVisit.createdAt },
-    { action: "settings.update", entity: "settings", recordId: "clinic", detail: "Paramètres de l'établissement mis à jour", createdAt: demoAt("2025-02-01", "09:00") },
-    { action: "member.add", entity: "member", recordId: "demo-comptable", detail: `Membre ajouté — ${ROLE_LABELS.accountant}`, createdAt: demoAt("2025-01-10", "09:00") },
-    { action: "member.role", entity: "member", recordId: "demo-secretaire", detail: `Rôle modifié — ${ROLE_LABELS.secretary}`, createdAt: demoAt("2025-04-01", "09:00") },
+    { action: "settings.update", entity: "settings", recordId: "clinic", detail: "Paramètres de l'établissement mis à jour", createdAt: demoAt("2026-02-01", "09:00") },
+    { action: "member.add", entity: "member", recordId: "demo-comptable", detail: `Membre ajouté — ${ROLE_LABELS.accountant}`, createdAt: demoAt("2026-01-10", "09:00") },
+    { action: "member.role", entity: "member", recordId: "demo-secretaire", detail: `Rôle modifié — ${ROLE_LABELS.secretary}`, createdAt: demoAt("2026-04-01", "09:00") },
   ]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((a) => ({ id: id(), actorId: "demo", actorLabel: "Démonstration", ...a }));
@@ -426,7 +432,7 @@ export function dashboard(data: ClinicData) {
   const sum = <T extends { amount: number }>(items: T[]) => items.reduce((n, i) => n + i.amount, 0);
   const visitsToday = data.visits.filter(v => day(v.scheduledAt) === current && v.status !== "cancelled");
   // Graphique « période récente » : 7 derniers jours. En retombée, ancré
-  // sur la fin du mois affiché (31 déc. 2025 pour la démo) ; sinon sur
+  // sur la fin du mois affiché (31 déc. 2026 pour la démo) ; sinon sur
   // aujourd'hui, comme avant.
   const anchor = monthIsFallback ? lastDayOfMonth(month) : current;
   return {
@@ -446,12 +452,19 @@ export function dashboard(data: ClinicData) {
       const date = day(d.toISOString());
       return { date, receipts: sum(data.payments.filter(p => day(p.createdAt) === date)), expenses: sum(data.expenses.filter(e => day(e.createdAt) === date)) };
     }),
+    // « Recettes par prestation » : le compteur et le montant décrivent le
+    // MÊME ensemble — les règlements du mois pour la prestation (même
+    // définition que Rapports « Encaissements par prestation »). Avant, le
+    // compteur comptait les factures émises dans le mois et le montant les
+    // règlements du mois : une facture de novembre réglée en décembre
+    // comptait 0 en nombre mais son montant apparaissait (Pédiatrie ×0
+    // pour 4 425 FCFA), et inversement une facture de décembre impayée
+    // gonflait le compteur sans montant (Gynécologie ×6 contre ×5).
     services: Array.from(new Set([...data.settings.services.map(s => s.name), ...data.invoices.map(i => i.service)]))
       .map(name => {
-        const invoices = data.invoices.filter(i => i.service === name && i.createdAt.startsWith(month));
         const serviceInvoices = new Set(data.invoices.filter(i => i.service === name).map(i => i.id));
         const receipts = data.payments.filter(p => p.createdAt.startsWith(month) && serviceInvoices.has(p.invoiceId));
-        return { name, count: invoices.length, amount: sum(receipts) };
+        return { name, count: receipts.length, amount: sum(receipts) };
       }),
   };
 }

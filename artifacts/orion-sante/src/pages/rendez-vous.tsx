@@ -23,6 +23,21 @@ export default function RendezVous() {
   const [dlg, setDlg] = useState<{ open: boolean; visit: Visit | null }>({ open: false, visit: null });
   const start = weekStart(day);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  // Libellé du mois de la semaine affichée : une semaine à cheval sur deux
+  // mois (ex. 30 nov. – 6 déc.) affiche les deux mois, sinon le mois seul.
+  // Avant, seul le mois du lundi était affiché (« Novembre 2026 » pour une
+  // semaine pourtant majoritairement en décembre).
+  const weekLabel = (() => {
+    const s = new Date(`${start}T12:00:00Z`);
+    const e = new Date(`${addDays(start, 6)}T12:00:00Z`);
+    const sm = s.toLocaleDateString(LOC, { timeZone: TZ, month: "long" });
+    const em = e.toLocaleDateString(LOC, { timeZone: TZ, month: "long" });
+    const sy = s.getUTCFullYear();
+    const ey = e.getUTCFullYear();
+    if (sm === em && sy === ey) return `${sm} ${sy}`;
+    if (sy === ey) return `${sm} – ${em} ${sy}`;
+    return `${sm} ${sy} – ${em} ${ey}`;
+  })();
 
   const byDay = useMemo(() => {
     const m = new Map<string, Visit[]>();
@@ -46,7 +61,7 @@ export default function RendezVous() {
         <div className="flex items-center gap-2 mb-3 px-1">
           <button className="size-8 grid place-items-center rounded-lg hover:bg-secondary" onClick={() => setDay(addDays(day, -7))} aria-label="Semaine précédente" data-testid="button-prev-week"><ChevronLeft className="size-4" /></button>
           <button className="size-8 grid place-items-center rounded-lg hover:bg-secondary" onClick={() => setDay(addDays(day, 7))} aria-label="Semaine suivante" data-testid="button-next-week"><ChevronRight className="size-4" /></button>
-          <span className="font-display font-semibold capitalize">{new Date(`${start}T12:00:00Z`).toLocaleDateString(LOC, { timeZone: TZ, month: "long", year: "numeric" })}</span>
+          <span className="font-display font-semibold capitalize">{weekLabel}</span>
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setDay(todayKey())} data-testid="button-today">Aujourd'hui</Button>
         </div>
         <div className="grid grid-cols-7 gap-1.5">
