@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GetWorkspaceResponse, ROLE_LABELS, type AuditLogEntry, type ClinicRole } from "@workspace/api-zod";
+import { GetWorkspaceResponse, ROLE_LABELS, type AuditLogEntry, type ClinicRole, type ExpenseCategory } from "@workspace/api-zod";
 import { computeInvoiceTotals, DEFAULT_VAT_RATE, normalizeVatRate } from "./vat";
 
 /**
@@ -47,6 +47,71 @@ const DEMO_LOGO =
 
 export type ClinicData = Omit<ReturnType<typeof GetWorkspaceResponse.parse>, "isDemo" | "role">;
 export const id = () => randomUUID();
+
+/**
+ * Catégories de dépenses par défaut (Cap, 11 déc. 2026) : point de départ
+ * seulement. Chaque clinique définit ensuite les siennes dans ses
+ * paramètres (ajout, renommage, retrait d'une catégorie inutilisée).
+ * Les identifiants historiques sont conservés pour que les dépenses déjà
+ * enregistrées gardent leur catégorie.
+ */
+export const DEFAULT_EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  { id: "supplies", name: "Consommables" },
+  { id: "salary", name: "Salaires" },
+  { id: "utilities", name: "Eau / électricité" },
+  { id: "equipment", name: "Équipement" },
+  { id: "other", name: "Autre" },
+];
+
+const categoryNameKey = (name: string) => name.trim().toLocaleLowerCase("fr-FR");
+
+/**
+ * Normalise une liste de catégories stockée ou reçue. Renvoie null si la
+ * liste est invalide : vide, identifiant ou nom vide/trop long, identifiant
+ * en double, ou nom en double (casse et espaces ignorés).
+ */
+export function normalizeExpenseCategories(input: unknown): ExpenseCategory[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > 100) return null;
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const categories: ExpenseCategory[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") return null;
+    const { id: rawId, name: rawName } = raw as { id?: unknown; name?: unknown };
+    if (typeof rawId !== "string" || typeof rawName !== "string") return null;
+    const categoryId = rawId.trim();
+    const name = rawName.trim();
+    if (!categoryId || categoryId.length > 100 || !name || name.length > 100) return null;
+    const nameKey = categoryNameKey(name);
+    if (ids.has(categoryId) || names.has(nameKey)) return null;
+    ids.add(categoryId);
+    names.add(nameKey);
+    categories.push({ id: categoryId, name });
+  }
+  return categories;
+}
+
+/** Catégories effectives d'une clinique, défauts pour les anciennes lignes. */
+export function expenseCategoriesOf(data: ClinicData): ExpenseCategory[] {
+  return normalizeExpenseCategories(data.settings.expenseCategories)
+    ?? DEFAULT_EXPENSE_CATEGORIES.map((category) => ({ ...category }));
+}
+
+/**
+ * Catégories utilisées par l'historique qu'une nouvelle liste retirerait.
+ * Leur retrait est refusé côté serveur pour garder rapports et exports
+ * lisibles ; le renommage, lui, conserve l'identifiant.
+ */
+export function removedUsedExpenseCategories(
+  data: ClinicData,
+  nextCategories: ExpenseCategory[],
+): ExpenseCategory[] {
+  const keptIds = new Set(nextCategories.map((category) => category.id));
+  const usedIds = new Set(data.expenses.map((expense) => expense.category));
+  return expenseCategoriesOf(data).filter(
+    (category) => usedIds.has(category.id) && !keptIds.has(category.id),
+  );
+}
 export const now = () => new Date().toISOString();
 export const day = (date: string) => date.slice(0, 10);
 export const today = () => day(now()); // Togo is UTC year round.
@@ -92,6 +157,10 @@ export function actorLabelFor(data: ClinicData, userId: string | null, isDemo: b
 export function ensureClinicShape(data: ClinicData, ownerUserId: string | null) {
   if (typeof data.settings.vatRate !== "number") data.settings.vatRate = DEFAULT_VAT_RATE;
   else data.settings.vatRate = normalizeVatRate(data.settings.vatRate);
+  // Catégories de dépenses configurables (Cap, 11 déc. 2026) : les
+  // cliniques créées avant ce réglage reçoivent les 5 catégories par
+  // défaut, avec les mêmes identifiants que leurs dépenses existantes.
+  data.settings.expenseCategories = expenseCategoriesOf(data);
   if (!Array.isArray(data.members)) data.members = [];
   if (data.members.length === 0 && ownerUserId) {
     data.members.push({ userId: ownerUserId, name: "", email: "", role: "owner" as ClinicRole });
@@ -124,6 +193,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
       { id: "nursing", name: "Soins infirmiers", price: 2500 },
     ],
     practitioners: ["Dr Mensah", "Dr Lawson", "Dr Amégan"],
+    expenseCategories: DEFAULT_EXPENSE_CATEGORIES.map((category) => ({ ...category })),
   };
   const data: ClinicData = {
     settings, patients: [], visits: [], invoices: [], payments: [], expenses: [],

@@ -3,7 +3,7 @@ import { Download, FileText, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/hooks/use-clinic";
 import { ErrorState, Field, PageHeader, PageSkeleton, Stat } from "@/components/kit";
-import { CATEGORY, INVOICE_STATUS, METHOD, addDays, dayKey, expenseVatAmount, fcfa, fDate, fMonth, fullName, invoiceVat, monthEnd, monthKey, remaining, todayKey, vatLabel } from "@/lib/fmt";
+import { categoryLabel, INVOICE_STATUS, METHOD, addDays, dayKey, expenseVatAmount, fcfa, fDate, fMonth, fullName, invoiceVat, monthEnd, monthKey, remaining, todayKey, vatLabel } from "@/lib/fmt";
 import { downloadReportPdf, type PdfTable } from "@/lib/report-pdf";
 import { useToast } from "@/hooks/use-toast";
 
@@ -98,7 +98,7 @@ export default function Rapports() {
       byMethod: group(pays, (p) => METHOD[p.method], (p) => p.amount),
       byService: group(pays, (p) => invById.get(p.invoiceId)?.service ?? "Autre", (p) => p.amount),
       byBilledService: group(invs, (i) => i.service, (i) => i.total),
-      byCategory: group(exps, (e) => CATEGORY[e.category], (e) => e.amount),
+      byCategory: group(exps, (e) => categoryLabel(ws.settings, e.category), (e) => e.amount),
     };
   }, [ws, from, to]);
 
@@ -175,7 +175,7 @@ export default function Rapports() {
       head: ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant", "Dont TVA"],
       align: ["l", "l", "l", "l", "l", "r", "r"],
       widths: [1.1, 1.9, 1.7, 1.2, 1, 1.2, 1.1],
-      rows: r.exps.map((e) => [fDate(e.createdAt), e.label, e.supplier, CATEGORY[e.category], METHOD[e.method], fcfa(e.amount), fcfa(expenseVatAmount(e))]),
+      rows: r.exps.map((e) => [fDate(e.createdAt), e.label, e.supplier, categoryLabel(ws.settings, e.category), METHOD[e.method], fcfa(e.amount), fcfa(expenseVatAmount(e))]),
       foot: ["", "", "", "", "Total dépenses", fcfa(r.expenses), fcfa(r.vatDeductible)],
     }],
     note: notePdf,
@@ -210,7 +210,7 @@ export default function Rapports() {
             <Button onClick={synthesisPdf} data-testid="button-export-synthesis-pdf"><FileText className="size-4 mr-1.5" /> Rapport PDF</Button>
             <Button variant="outline" onClick={() => csv(`encaissements_${tag}.csv`, ["Date", "Reçu", "Patient", "Facture", "Prestation", "Mode", "Référence", "Montant FCFA"], r.pays.map((p) => { const i = ws.invoices.find((x) => x.id === p.invoiceId); return [p.createdAt, p.receiptNumber, pName(p.patientId), i?.number ?? "", i?.service ?? "", METHOD[p.method], p.reference, p.amount]; }))} data-testid="button-export-payments"><Download className="size-4 mr-1.5" /> Encaissements</Button>
             <Button variant="outline" onClick={paymentsPdf} data-testid="button-export-payments-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
-            <Button variant="outline" onClick={() => csv(`depenses_${tag}.csv`, ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant FCFA", "Dont TVA FCFA"], r.exps.map((e) => [e.createdAt, e.label, e.supplier, CATEGORY[e.category], METHOD[e.method], e.amount, expenseVatAmount(e)]))} data-testid="button-export-expenses"><Download className="size-4 mr-1.5" /> Dépenses</Button>
+            <Button variant="outline" onClick={() => csv(`depenses_${tag}.csv`, ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant FCFA", "Dont TVA FCFA"], r.exps.map((e) => [e.createdAt, e.label, e.supplier, categoryLabel(ws.settings, e.category), METHOD[e.method], e.amount, expenseVatAmount(e)]))} data-testid="button-export-expenses"><Download className="size-4 mr-1.5" /> Dépenses</Button>
             <Button variant="outline" onClick={expensesPdf} data-testid="button-export-expenses-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
             <Button variant="outline" onClick={() => csv(`factures_${tag}.csv`, ["Date", "Facture", "Patient", "Prestation", "Total HT FCFA", "Taux TVA %", "TVA FCFA", "Total TTC FCFA", "Payé FCFA", "Reste FCFA", "Statut"], r.invs.map((i) => { const v = invoiceVat(i); return [i.createdAt, i.number, pName(i.patientId), i.service, v.subtotal, v.vatRate ?? "", v.vatAmount, i.total, i.paid, remaining(i), INVOICE_STATUS[i.status]]; }))} data-testid="button-export-invoices"><Download className="size-4 mr-1.5" /> Factures</Button>
             <Button variant="outline" onClick={invoicesPdf} data-testid="button-export-invoices-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>

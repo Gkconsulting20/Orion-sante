@@ -18,7 +18,6 @@ import {
   type Payment,
   type PaymentInputMethod,
   type ExpenseInput,
-  type ExpenseInputCategory,
   type Workspace,
 } from "@workspace/api-client-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,10 +27,10 @@ import { useRefresh } from "@/hooks/use-clinic";
 import { Field } from "@/components/kit";
 import { ReceiptDoc, usePrint } from "@/components/print";
 import {
-  CATEGORY,
   METHOD,
   VISIT_STATUS,
   errMsg,
+  expenseCategoriesOf,
   fDateTime,
   fcfa,
   fromLocalInput,
@@ -551,13 +550,14 @@ export function ReceiptDialog({ open, onOpenChange, ws, payment }: Base & { ws: 
 
 /* ---------------- Expense ---------------- */
 export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace }) {
-  const [f, setF] = useState({ label: "", supplier: "", category: "supplies" as ExpenseInputCategory, amount: "", method: "cash" as PaymentInputMethod, vatAmount: "" });
+  const categories = expenseCategoriesOf(ws.settings);
+  const [f, setF] = useState({ label: "", supplier: "", category: categories[0]?.id ?? "supplies", amount: "", method: "cash" as PaymentInputMethod, vatAmount: "" });
   const [error, setError] = useState("");
   const create = useCreateExpense();
   const refresh = useRefresh();
   const { toast } = useToast();
   useEffect(() => {
-    if (open) { setError(""); setF({ label: "", supplier: "", category: "supplies", amount: "", method: ws.cashSession.isOpen ? "cash" : "bank", vatAmount: "" }); }
+    if (open) { setError(""); setF({ label: "", supplier: "", category: categories[0]?.id ?? "supplies", amount: "", method: ws.cashSession.isOpen ? "cash" : "bank", vatAmount: "" }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -590,8 +590,8 @@ export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace
           <Field label="Fournisseur"><input className="field" value={f.supplier} maxLength={200} onChange={(e) => setF({ ...f, supplier: e.target.value })} data-testid="input-expense-supplier" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Catégorie">
-              <select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as ExpenseInputCategory })} data-testid="select-expense-category">
-                {Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              <select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} data-testid="select-expense-category">
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
             <Field label="Mode">

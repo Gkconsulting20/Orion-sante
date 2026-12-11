@@ -5,6 +5,7 @@
  * Orion Santé
  * OpenAPI spec version: 0.1.0
  */
+import type { ExpenseCategory } from './expenseCategory';
 import type { Service } from './service';
 
 export interface Settings {
@@ -34,4 +35,9 @@ export interface Settings {
   logo?: string;
   services: Service[];
   practitioners: string[];
+  /**
+     * Catégories de dépenses définies par la clinique. Absent sur les anciennes cliniques : les 5 catégories par défaut s'appliquent.
+     * @maxItems 100
+     */
+  expenseCategories?: ExpenseCategory[];
 }

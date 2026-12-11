@@ -13,7 +13,7 @@ import {
   ExportPatientParams, ExportPatientResponse, DeletePatientParams, DeletePatientResponse,
   canRole, isClinicRole, ROLE_LABELS, type ClinicModule, type ClinicRole,
 } from "@workspace/api-zod";
-import { initialData, dashboard, DEMO_OWNER, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, type ClinicData } from "../lib/clinic-data";
+import { initialData, dashboard, DEMO_OWNER, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, expenseCategoriesOf, normalizeExpenseCategories, removedUsedExpenseCategories, type ClinicData } from "../lib/clinic-data";
 import { computeInvoiceTotals, normalizeVatRate } from "../lib/vat";
 import { PLATFORM_OWNER, clinicPlan, effectiveSubscriptionStatus, trialStatusFor, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
@@ -499,13 +499,18 @@ mutation("post", "/payments", CreatePaymentBody, CreatePaymentResponse, (data, i
 }, 201, { perm: { module: "facturation", write: true } });
 mutation("post", "/expenses", CreateExpenseBody, CreateExpenseResponse, (data, input, req) => {
   if (!input.label.trim()) fail("Le libellé de dépense est obligatoire.");
+  // La catégorie doit être une de celles définies par la clinique.
+  const category = input.category.trim();
+  if (!expenseCategoriesOf(data).some((c) => c.id === category)) {
+    fail("Choisissez une catégorie de dépenses définie dans les paramètres de la clinique.");
+  }
   if (input.method === "cash" && !data.cashSession.isOpen) fail("Ouvrez la caisse avant une dépense en espèces.", 409);
   if (input.method === "cash" && input.amount > cashBalance(data)) fail("Le solde en espèces est insuffisant.", 409);
   // TVA déductible : montant de TVA inclus dans la dépense, 0 par défaut ;
   // il ne peut pas dépasser le montant total de la dépense.
   const vatAmount = typeof input.vatAmount === "number" ? Math.round(input.vatAmount) : 0;
   if (vatAmount < 0 || vatAmount > input.amount) fail("La TVA déductible ne peut pas dépasser le montant de la dépense.");
-  const expense = { ...input, vatAmount, id: id(), createdAt: now() };
+  const expense = { ...input, category, vatAmount, id: id(), createdAt: now() };
   data.expenses.unshift(expense);
   activity(data, "expense", `Dépense enregistrée — ${expense.label}`);
   audit(data, req, "expense.create", "expense", expense.id, `Dépense enregistrée — ${expense.label}`);
@@ -514,6 +519,21 @@ mutation("post", "/expenses", CreateExpenseBody, CreateExpenseResponse, (data, i
 mutation("put", "/settings", UpdateSettingsBody, UpdateSettingsResponse, (data, input, req) => {
   if (!input.clinicName.trim() || input.services.some(s => !s.name.trim() || !Number.isSafeInteger(s.price))) fail("Vérifiez le nom de l’établissement et les tarifs.");
   if (new Set(input.services.map(s => s.id)).size !== input.services.length) fail("Les identifiants de services doivent être uniques.");
+  // Catégories de dépenses définies par la clinique (Cap, 11 déc. 2026).
+  // Absentes = anciennes versions du formulaire : on conserve l'existant.
+  // Protection de l'historique : retirer une catégorie déjà utilisée par
+  // des dépenses est refusé, pour que rapports et exports restent lisibles.
+  // Le renommage garde le même identifiant et s'applique aux rapports.
+  const expenseCategories = input.expenseCategories === undefined
+    ? expenseCategoriesOf(data)
+    : normalizeExpenseCategories(input.expenseCategories);
+  if (!expenseCategories) {
+    fail("Vérifiez les catégories de dépenses : au moins une catégorie, noms non vides et sans doublon.");
+  }
+  const removedUsed = removedUsedExpenseCategories(data, expenseCategories);
+  if (removedUsed.length > 0) {
+    fail(`Impossible de retirer ${removedUsed.map((c) => `« ${c.name} »`).join(", ")} : des dépenses utilisent déjà cette catégorie. Renommez-la si besoin, l'historique reste ainsi lisible.`);
+  }
   // Logo de la clinique (Cap, 11 déc. 2026) : image PNG ou JPEG en data
   // URL base64, redimensionnée côté navigateur. Vide ou absent = pas de logo.
   const logo = (input.logo ?? "").trim();
@@ -522,7 +542,7 @@ mutation("put", "/settings", UpdateSettingsBody, UpdateSettingsResponse, (data, 
   }
   // TVA (décision Cap, 21 nov. 2026) : taux de la clinique, 0–100 %, défaut 18 %.
   // Le schéma zod applique déjà min/max et le défaut ; on normalise par sécurité.
-  data.settings = { ...input, logo: logo || undefined, vatRate: normalizeVatRate(input.vatRate ?? data.settings.vatRate) };
+  data.settings = { ...input, expenseCategories, logo: logo || undefined, vatRate: normalizeVatRate(input.vatRate ?? data.settings.vatRate) };
   activity(data, "settings", "Paramètres de l’établissement mis à jour");
   audit(data, req, "settings.update", "settings", "clinic", "Paramètres de l’établissement mis à jour");
   return data.settings;

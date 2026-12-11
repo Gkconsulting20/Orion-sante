@@ -1,4 +1,4 @@
-import type { Patient, Visit, VisitInput, Invoice, Payment, Settings } from "@workspace/api-client-react";
+import type { Patient, Visit, VisitInput, Invoice, Payment, Settings, ExpenseCategory } from "@workspace/api-client-react";
 
 export const TZ = "Africa/Lome";
 export const LOC = "fr-TG";
@@ -97,6 +97,21 @@ export const CATEGORY: Record<string, string> = {
   equipment: "Équipement",
   other: "Autre",
 };
+/**
+ * Catégories de dépenses définies par la clinique (Cap, 11 déc. 2026).
+ * Les 5 catégories historiques sont les valeurs par défaut ; chaque
+ * clinique ajoute, renomme et retire les siennes dans les paramètres.
+ */
+export const DEFAULT_EXPENSE_CATEGORIES: ExpenseCategory[] = Object.entries(CATEGORY).map(([id, name]) => ({ id, name }));
+export const expenseCategoriesOf = (settings: Settings | undefined | null): ExpenseCategory[] => {
+  const categories = settings?.expenseCategories
+    ?.map((c) => ({ id: c.id.trim(), name: c.name.trim() }))
+    .filter((c) => c.id && c.name);
+  return categories?.length ? categories : DEFAULT_EXPENSE_CATEGORIES;
+};
+/** Nom affiché d'une catégorie ; repli sur les anciens libellés, puis l'identifiant. */
+export const categoryLabel = (settings: Settings | undefined | null, categoryId: string): string =>
+  expenseCategoriesOf(settings).find((c) => c.id === categoryId)?.name ?? CATEGORY[categoryId] ?? categoryId;
 
 export const remaining = (inv: Invoice) => Math.max(0, inv.total - inv.paid);
 

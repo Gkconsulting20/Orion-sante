@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useRefresh, useWorkspace } from "@/hooks/use-clinic";
 import { Empty, ErrorState, Field, PageHeader, PageSkeleton, Stat, Tabs } from "@/components/kit";
 import { ExpenseDialog } from "@/components/dialogs";
-import { CATEGORY, METHOD, errMsg, fDateTime, fcfa, fullName, intOnly, num } from "@/lib/fmt";
+import { categoryLabel, METHOD, errMsg, fDateTime, fcfa, fullName, intOnly, num } from "@/lib/fmt";
 import { cn } from "@/lib/utils";
 
 type Row = { id: string; at: string; dir: "in" | "out"; label: string; sub: string; method: string; amount: number };
@@ -25,7 +25,7 @@ export default function Caisse() {
   const rows = useMemo<Row[]>(() => {
     if (!ws) return [];
     const ins: Row[] = ws.payments.map((p) => ({ id: p.id, at: p.createdAt, dir: "in", label: `Reçu ${p.receiptNumber}`, sub: fullName(ws.patients.find((x) => x.id === p.patientId)), method: p.method, amount: p.amount }));
-    const outs: Row[] = ws.expenses.map((e) => ({ id: e.id, at: e.createdAt, dir: "out", label: e.label, sub: `${CATEGORY[e.category]}${e.supplier ? ` · ${e.supplier}` : ""}`, method: e.method, amount: e.amount }));
+    const outs: Row[] = ws.expenses.map((e) => ({ id: e.id, at: e.createdAt, dir: "out", label: e.label, sub: `${categoryLabel(ws.settings, e.category)}${e.supplier ? ` · ${e.supplier}` : ""}`, method: e.method, amount: e.amount }));
     return [...ins, ...outs].sort((a, b) => b.at.localeCompare(a.at));
   }, [ws]);
 

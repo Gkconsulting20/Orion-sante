@@ -5,7 +5,6 @@
  * Orion Santé
  * OpenAPI spec version: 0.1.0
  */
-import type { ExpenseInputCategory } from './expenseInputCategory';
 import type { ExpenseInputMethod } from './expenseInputMethod';
 
 export interface ExpenseInput {
@@ -16,7 +15,12 @@ export interface ExpenseInput {
   label: string;
   /** @maxLength 200 */
   supplier: string;
-  category: ExpenseInputCategory;
+  /**
+     * Identifiant d'une catégorie de dépenses configurée par la clinique dans ses paramètres
+     * @minLength 1
+     * @maxLength 100
+     */
+  category: string;
   /**
      * @minimum 1
      * @maximum 100000000

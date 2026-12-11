@@ -63,6 +63,8 @@ export const getWorkspaceResponseExpensesItemOneLabelMax = 300;
 
 export const getWorkspaceResponseExpensesItemOneSupplierMax = 200;
 
+export const getWorkspaceResponseExpensesItemOneCategoryMax = 100;
+
 export const getWorkspaceResponseExpensesItemOneAmountMax = 100000000;
 
 export const getWorkspaceResponseExpensesItemOneVatAmountMin = 0;
@@ -86,6 +88,12 @@ export const getWorkspaceResponseSettingsLogoMax = 300000;
 
 
 export const getWorkspaceResponseSettingsServicesItemPriceMin = 0;
+
+export const getWorkspaceResponseSettingsExpenseCategoriesItemIdMax = 100;
+
+export const getWorkspaceResponseSettingsExpenseCategoriesItemNameMax = 100;
+
+export const getWorkspaceResponseSettingsExpenseCategoriesMax = 100;
 
 export const getWorkspaceResponseMembersItemNameMax = 150;
 
@@ -179,7 +187,7 @@ export const GetWorkspaceResponse = zod.object({
   "expenses": zod.array(zod.object({
   "label": zod.string().min(1).max(getWorkspaceResponseExpensesItemOneLabelMax),
   "supplier": zod.string().max(getWorkspaceResponseExpensesItemOneSupplierMax),
-  "category": zod.enum(['supplies', 'salary', 'utilities', 'equipment', 'other']),
+  "category": zod.string().min(1).max(getWorkspaceResponseExpensesItemOneCategoryMax).describe('Identifiant d\'une catégorie de dépenses configurée par la clinique dans ses paramètres'),
   "amount": zod.number().int().min(1).max(getWorkspaceResponseExpensesItemOneAmountMax),
   "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
   "vatAmount": zod.number().int().min(getWorkspaceResponseExpensesItemOneVatAmountMin).max(getWorkspaceResponseExpensesItemOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
@@ -200,7 +208,11 @@ export const GetWorkspaceResponse = zod.object({
   "name": zod.string().min(1),
   "price": zod.number().int().min(getWorkspaceResponseSettingsServicesItemPriceMin)
 })),
-  "practitioners": zod.array(zod.string())
+  "practitioners": zod.array(zod.string()),
+  "expenseCategories": zod.array(zod.object({
+  "id": zod.string().min(1).max(getWorkspaceResponseSettingsExpenseCategoriesItemIdMax).describe('Identifiant stable de la catégorie, conservé lors d\'un renommage'),
+  "name": zod.string().min(1).max(getWorkspaceResponseSettingsExpenseCategoriesItemNameMax).describe('Nom affiché, défini par la clinique')
+})).max(getWorkspaceResponseSettingsExpenseCategoriesMax).optional().describe('Catégories de dépenses définies par la clinique. Absent sur les anciennes cliniques : les 5 catégories par défaut s\'appliquent.')
 }),
   "cashSession": zod.object({
   "isOpen": zod.boolean(),
@@ -679,6 +691,8 @@ export const createExpenseBodyLabelMax = 300;
 
 export const createExpenseBodySupplierMax = 200;
 
+export const createExpenseBodyCategoryMax = 100;
+
 export const createExpenseBodyAmountMax = 100000000;
 
 export const createExpenseBodyVatAmountMin = 0;
@@ -689,7 +703,7 @@ export const createExpenseBodyVatAmountMax = 100000000;
 export const CreateExpenseBody = zod.object({
   "label": zod.string().min(1).max(createExpenseBodyLabelMax),
   "supplier": zod.string().max(createExpenseBodySupplierMax),
-  "category": zod.enum(['supplies', 'salary', 'utilities', 'equipment', 'other']),
+  "category": zod.string().min(1).max(createExpenseBodyCategoryMax).describe('Identifiant d\'une catégorie de dépenses configurée par la clinique dans ses paramètres'),
   "amount": zod.number().int().min(1).max(createExpenseBodyAmountMax),
   "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
   "vatAmount": zod.number().int().min(createExpenseBodyVatAmountMin).max(createExpenseBodyVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
@@ -698,6 +712,8 @@ export const CreateExpenseBody = zod.object({
 export const createExpenseResponseOneLabelMax = 300;
 
 export const createExpenseResponseOneSupplierMax = 200;
+
+export const createExpenseResponseOneCategoryMax = 100;
 
 export const createExpenseResponseOneAmountMax = 100000000;
 
@@ -709,7 +725,7 @@ export const createExpenseResponseOneVatAmountMax = 100000000;
 export const CreateExpenseResponse = zod.object({
   "label": zod.string().min(1).max(createExpenseResponseOneLabelMax),
   "supplier": zod.string().max(createExpenseResponseOneSupplierMax),
-  "category": zod.enum(['supplies', 'salary', 'utilities', 'equipment', 'other']),
+  "category": zod.string().min(1).max(createExpenseResponseOneCategoryMax).describe('Identifiant d\'une catégorie de dépenses configurée par la clinique dans ses paramètres'),
   "amount": zod.number().int().min(1).max(createExpenseResponseOneAmountMax),
   "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
   "vatAmount": zod.number().int().min(createExpenseResponseOneVatAmountMin).max(createExpenseResponseOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
@@ -738,6 +754,12 @@ export const updateSettingsBodyLogoMax = 300000;
 
 export const updateSettingsBodyServicesItemPriceMin = 0;
 
+export const updateSettingsBodyExpenseCategoriesItemIdMax = 100;
+
+export const updateSettingsBodyExpenseCategoriesItemNameMax = 100;
+
+export const updateSettingsBodyExpenseCategoriesMax = 100;
+
 
 
 export const UpdateSettingsBody = zod.object({
@@ -753,7 +775,11 @@ export const UpdateSettingsBody = zod.object({
   "name": zod.string().min(1),
   "price": zod.number().int().min(updateSettingsBodyServicesItemPriceMin)
 })),
-  "practitioners": zod.array(zod.string())
+  "practitioners": zod.array(zod.string()),
+  "expenseCategories": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateSettingsBodyExpenseCategoriesItemIdMax).describe('Identifiant stable de la catégorie, conservé lors d\'un renommage'),
+  "name": zod.string().min(1).max(updateSettingsBodyExpenseCategoriesItemNameMax).describe('Nom affiché, défini par la clinique')
+})).max(updateSettingsBodyExpenseCategoriesMax).optional().describe('Catégories de dépenses définies par la clinique. Absent sur les anciennes cliniques : les 5 catégories par défaut s\'appliquent.')
 })
 
 export const updateSettingsResponseClinicNameMax = 150;
@@ -775,6 +801,12 @@ export const updateSettingsResponseLogoMax = 300000;
 
 export const updateSettingsResponseServicesItemPriceMin = 0;
 
+export const updateSettingsResponseExpenseCategoriesItemIdMax = 100;
+
+export const updateSettingsResponseExpenseCategoriesItemNameMax = 100;
+
+export const updateSettingsResponseExpenseCategoriesMax = 100;
+
 
 
 export const UpdateSettingsResponse = zod.object({
@@ -790,7 +822,11 @@ export const UpdateSettingsResponse = zod.object({
   "name": zod.string().min(1),
   "price": zod.number().int().min(updateSettingsResponseServicesItemPriceMin)
 })),
-  "practitioners": zod.array(zod.string())
+  "practitioners": zod.array(zod.string()),
+  "expenseCategories": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateSettingsResponseExpenseCategoriesItemIdMax).describe('Identifiant stable de la catégorie, conservé lors d\'un renommage'),
+  "name": zod.string().min(1).max(updateSettingsResponseExpenseCategoriesItemNameMax).describe('Nom affiché, défini par la clinique')
+})).max(updateSettingsResponseExpenseCategoriesMax).optional().describe('Catégories de dépenses définies par la clinique. Absent sur les anciennes cliniques : les 5 catégories par défaut s\'appliquent.')
 })
 
 

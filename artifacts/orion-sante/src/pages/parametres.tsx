@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Plus, Trash2, Loader2, Save, ShieldCheck, Users, ScrollText } from "lucide-react";
-import { useUpdateSettings, type Settings, type Service } from "@workspace/api-client-react";
+import { useUpdateSettings, type Settings, type Service, type ExpenseCategory } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useRefresh, useWorkspace } from "@/hooks/use-clinic";
 import { ErrorState, Field, PageHeader, PageSkeleton } from "@/components/kit";
 import { LogoField } from "@/components/logo-field";
-import { errMsg, intOnly } from "@/lib/fmt";
+import { errMsg, expenseCategoriesOf, intOnly } from "@/lib/fmt";
 import { can } from "@/lib/roles";
 
 type SvcDraft = { id: string; name: string; price: string };
@@ -17,10 +17,12 @@ export default function Parametres() {
   const update = useUpdateSettings();
   const refresh = useRefresh();
   const { toast } = useToast();
-  const [f, setF] = useState<Omit<Settings, "services" | "practitioners"> | null>(null);
+  const [f, setF] = useState<Omit<Settings, "services" | "practitioners" | "expenseCategories"> | null>(null);
   const [svcs, setSvcs] = useState<SvcDraft[]>([]);
   const [pracs, setPracs] = useState<string[]>([]);
   const [newPrac, setNewPrac] = useState("");
+  const [cats, setCats] = useState<ExpenseCategory[]>([]);
+  const [newCat, setNewCat] = useState("");
   // TVA (décision Cap, 21 nov. 2026) : 0 %, 18 % ou taux personnalisé ; défaut 18 %.
   const [vatMode, setVatMode] = useState<"0" | "18" | "custom">("18");
   const [vatCustom, setVatCustom] = useState("");
@@ -38,6 +40,7 @@ export default function Parametres() {
       else { setVatMode("custom"); setVatCustom(String(rate)); }
       setSvcs(s.services.map((x) => ({ id: x.id, name: x.name, price: String(x.price) })));
       setPracs(s.practitioners);
+      setCats(expenseCategoriesOf(s));
     }
   }, [ws]);
 
@@ -55,8 +58,15 @@ export default function Parametres() {
       if (!s.name.trim()) return setErr("Chaque prestation doit avoir un nom.");
       services.push({ id: s.id, name: s.name.trim(), price: Math.max(0, intOnly(s.price)) });
     }
+    const expenseCategories = cats.map((c) => ({ id: c.id, name: c.name.trim() }));
+    if (expenseCategories.length === 0 || expenseCategories.some((c) => !c.name)) {
+      return setErr("Gardez au moins une catégorie de dépenses, avec un nom pour chacune.");
+    }
+    if (new Set(expenseCategories.map((c) => c.name.toLocaleLowerCase("fr-FR"))).size !== expenseCategories.length) {
+      return setErr("Deux catégories de dépenses ne peuvent pas porter le même nom.");
+    }
     try {
-      await update.mutateAsync({ data: { ...f, clinicName: f.clinicName.trim(), vatRate, services, practitioners: pracs.map((p) => p.trim()).filter(Boolean) } });
+      await update.mutateAsync({ data: { ...f, clinicName: f.clinicName.trim(), vatRate, services, practitioners: pracs.map((p) => p.trim()).filter(Boolean), expenseCategories } });
       await refresh();
       toast({ title: "Paramètres enregistrés" });
     } catch (e) {
@@ -142,6 +152,47 @@ export default function Parametres() {
             <Button type="submit" size="sm" variant="outline" className="h-9" data-testid="button-add-practitioner"><Plus className="size-4" /></Button>
           </form>
           <p className="text-[11px] text-muted-foreground mt-3">Liste de noms pour les consultations et ordonnances. Les comptes d'équipe se gèrent dans « Utilisateurs et accès ».</p>
+        </section>
+
+        <section className="panel p-5 rise">
+          <h3 className="font-semibold mb-1">Catégories de dépenses</h3>
+          <p className="text-sm text-muted-foreground mb-3">Définissez vos propres catégories (loyer, assurance, transport…). Elles apparaissent à la saisie des dépenses, dans la caisse et dans les rapports CSV et PDF. Renommer une catégorie met à jour son nom dans les rapports ; une catégorie déjà utilisée ne peut pas être retirée, pour garder l'historique lisible.</p>
+          <ul className="space-y-1.5 mb-3">
+            {cats.map((c, i) => {
+              const used = ws.expenses.filter((e) => e.category === c.id).length;
+              const locked = used > 0 || cats.length <= 1;
+              return (
+                <li key={c.id} className="flex gap-2 items-center">
+                  <input className="field h-9" value={c.name} maxLength={100} disabled={!canWrite}
+                    onChange={(e) => setCats(cats.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                    data-testid={`input-expense-category-${i}`} />
+                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">{used > 0 ? `${used} dépense${used > 1 ? "s" : ""}` : "inutilisée"}</span>
+                  <button className="size-9 grid place-items-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+                    disabled={!canWrite || locked}
+                    title={used > 0 ? "Catégorie déjà utilisée : renommez-la plutôt que de la retirer" : cats.length <= 1 ? "Gardez au moins une catégorie" : "Retirer"}
+                    onClick={() => setCats(cats.filter((_, j) => j !== i))} aria-label="Retirer" data-testid={`button-remove-expense-category-${i}`}>
+                    <Trash2 className="size-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <form className="flex gap-2" onSubmit={(e) => {
+            e.preventDefault();
+            const name = newCat.trim();
+            if (!name) return;
+            if (cats.some((c) => c.name.trim().toLocaleLowerCase("fr-FR") === name.toLocaleLowerCase("fr-FR"))) {
+              setErr("Cette catégorie de dépenses existe déjà.");
+              return;
+            }
+            setErr("");
+            setCats([...cats, { id: crypto.randomUUID(), name }]);
+            setNewCat("");
+          }}>
+            <input className="field h-9" placeholder="Ex. Loyer" value={newCat} maxLength={100} disabled={!canWrite} onChange={(e) => setNewCat(e.target.value)} data-testid="input-new-expense-category" />
+            <Button type="submit" size="sm" variant="outline" className="h-9" disabled={!canWrite} data-testid="button-add-expense-category"><Plus className="size-4" /></Button>
+          </form>
+          <p className="text-[11px] text-muted-foreground mt-3">Pensez à cliquer « Enregistrer » pour appliquer les changements.</p>
         </section>
 
         <section className="panel p-5 lg:col-span-2 rise">

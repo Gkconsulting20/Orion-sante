@@ -193,17 +193,6 @@ export type Payment = PaymentInput & {
   anonymized?: boolean;
 };
 
-export type ExpenseInputCategory = typeof ExpenseInputCategory[keyof typeof ExpenseInputCategory];
-
-
-export const ExpenseInputCategory = {
-  supplies: 'supplies',
-  salary: 'salary',
-  utilities: 'utilities',
-  equipment: 'equipment',
-  other: 'other',
-} as const;
-
 export type ExpenseInputMethod = typeof ExpenseInputMethod[keyof typeof ExpenseInputMethod];
 
 
@@ -222,7 +211,12 @@ export interface ExpenseInput {
   label: string;
   /** @maxLength 200 */
   supplier: string;
-  category: ExpenseInputCategory;
+  /**
+     * Identifiant d'une catégorie de dépenses configurée par la clinique dans ses paramètres
+     * @minLength 1
+     * @maxLength 100
+     */
+  category: string;
   /**
      * @minimum 1
      * @maximum 100000000
@@ -248,6 +242,21 @@ export interface Service {
   name: string;
   /** @minimum 0 */
   price: number;
+}
+
+export interface ExpenseCategory {
+  /**
+     * Identifiant stable de la catégorie, conservé lors d'un renommage
+     * @minLength 1
+     * @maxLength 100
+     */
+  id: string;
+  /**
+     * Nom affiché, défini par la clinique
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
 }
 
 export interface Settings {
@@ -277,6 +286,11 @@ export interface Settings {
   logo?: string;
   services: Service[];
   practitioners: string[];
+  /**
+     * Catégories de dépenses définies par la clinique. Absent sur les anciennes cliniques : les 5 catégories par défaut s'appliquent.
+     * @maxItems 100
+     */
+  expenseCategories?: ExpenseCategory[];
 }
 
 export type CashSessionInputAction = typeof CashSessionInputAction[keyof typeof CashSessionInputAction];

@@ -595,7 +595,7 @@ components:
       properties:
         label: { type: string, minLength: 1, maxLength: 300 }
         supplier: { type: string, maxLength: 200 }
-        category: { type: string, enum: [supplies, salary, utilities, equipment, other] }
+        category: { type: string, minLength: 1, maxLength: 100, description: "Identifiant d'une catégorie de dépenses configurée par la clinique dans ses paramètres" }
         amount: { type: integer, minimum: 1, maximum: 100000000 }
         method: { type: string, enum: [cash, tmoney, flooz, bank] }
         vatAmount: { type: integer, minimum: 0, maximum: 100000000, description: "Dont TVA déductible incluse dans le montant (0 par défaut)" }
@@ -614,6 +614,12 @@ components:
         id: { type: string }
         name: { type: string, minLength: 1 }
         price: { type: integer, minimum: 0 }
+    ExpenseCategory:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 100, description: "Identifiant stable de la catégorie, conservé lors d'un renommage" }
+        name: { type: string, minLength: 1, maxLength: 100, description: "Nom affiché, défini par la clinique" }
     Settings:
       type: object
       required: [clinicName, address, phone, email, receiptFooter, services, practitioners]
@@ -631,6 +637,11 @@ components:
         practitioners:
           type: array
           items: { type: string }
+        expenseCategories:
+          type: array
+          maxItems: 100
+          description: "Catégories de dépenses définies par la clinique. Absent sur les anciennes cliniques : les 5 catégories par défaut s'appliquent."
+          items: { $ref: "#/components/schemas/ExpenseCategory" }
     CashSessionInput:
       type: object
       required: [action, openingBalance]

@@ -18,7 +18,7 @@ export function GuideContent() {
       <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground">
         <li><b className="text-foreground">Créez votre compte</b> avec le bouton « Démarrer l'essai gratuit » (connexion Google ou e-mail et mot de passe).</li>
         <li><b className="text-foreground">Démarrez l'essai de 30 jours</b> depuis le tableau de bord : nom de la clinique, contact, téléphone — et le logo de votre clinique, configurable dès la création.</li>
-        <li><b className="text-foreground">Réglez vos paramètres</b> : adresse, téléphone, e-mail, logo, pied de page des reçus, taux de TVA (0 %, 18 % ou personnalisé), tarifs des prestations et praticiens.</li>
+        <li><b className="text-foreground">Réglez vos paramètres</b> : adresse, téléphone, e-mail, logo, pied de page des reçus, taux de TVA (0 %, 18 % ou personnalisé), tarifs des prestations, praticiens et catégories de dépenses définies par votre clinique.</li>
         <li><b className="text-foreground">Créez vos premiers dossiers patients</b> (avec le consentement du patient), puis enregistrez consultations et rendez-vous.</li>
         <li><b className="text-foreground">Facturez et encaissez</b> : ouvrez la caisse, émettez les factures (HT / TVA / TTC), enregistrez les règlements en espèces ou Mobile Money, imprimez factures et reçus à l'en-tête de votre clinique.</li>
         <li><b className="text-foreground">Suivez vos rapports</b> : encaissements, dépenses, TVA collectée / déductible / nette, exports CSV et rapports PDF au logo de votre clinique.</li>
@@ -44,7 +44,7 @@ export function GuideContent() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">Caisse et dépenses</h4>
-        <p className="text-muted-foreground">Ouverture et fermeture de la caisse, fond de caisse, journal des mouvements d'espèces ; enregistrement des dépenses de la clinique. Un encaissement met à jour la facture, la caisse et les rapports en même temps, sans double comptage.</p>
+        <p className="text-muted-foreground">Ouverture et fermeture de la caisse, fond de caisse, journal des mouvements d'espèces ; enregistrement des dépenses de la clinique. Les catégories de dépenses sont définies par votre clinique dans les paramètres (ajout, renommage, retrait d'une catégorie inutilisée) : les 5 catégories proposées au départ — Consommables, Salaires, Eau / électricité, Équipement, Autre — ne sont qu'un point de départ, vous pouvez créer par exemple « Loyer » ou « Assurance ». Une catégorie déjà utilisée ne peut pas être retirée, pour garder l'historique et les rapports lisibles. Un encaissement met à jour la facture, la caisse et les rapports en même temps, sans double comptage.</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">Rapports</h4>
