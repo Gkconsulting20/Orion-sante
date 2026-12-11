@@ -89,7 +89,10 @@ export function roleOf(ws: { role?: string | null } | null | undefined): ClinicR
   return "owner";
 }
 
-export function can(ws: { role?: string | null } | null | undefined, module: ClinicModule, action: "read" | "write"): boolean {
+export function can(ws: { role?: string | null; isDemo?: boolean } | null | undefined, module: ClinicModule, action: "read" | "write"): boolean {
+  // Démo figée (Cap, 11 déc. 2026) : lecture seule pour les visiteurs.
+  // L'API refuse aussi toute écriture anonyme (403) ; ceci masque les actions.
+  if (ws?.isDemo && action === "write") return false;
   return canRole(roleOf(ws), module, action);
 }
 

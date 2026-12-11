@@ -49,13 +49,14 @@ export default function Dashboard() {
           <div className="panel overflow-hidden mb-6 rise bg-ink text-primary-foreground star-field border-0">
             <div className="p-6 md:p-8 grid md:grid-cols-[1fr_auto] gap-6 items-center">
               <div>
-                <div className="label-s !text-saffron mb-2">Démonstration en direct · données fictives</div>
+                <div className="label-s !text-saffron mb-2">Démonstration · données fictives et figées, en lecture seule</div>
                 <h2 className="text-2xl md:text-3xl font-semibold max-w-2xl leading-tight">Le soin du patient et chaque franc de sa facture, sur le même fil.</h2>
-                <p className="text-sm text-primary-foreground/70 mt-2 max-w-xl">Explorez librement : dossiers, consultations, factures, reçus et caisse. Ne saisissez aucune donnée réelle ici — connectez-vous pour obtenir votre clinique privée, vide et séparée.</p>
+                <p className="text-sm text-primary-foreground/70 mt-2 max-w-xl">Explorez librement : dossiers, consultations, factures, reçus, caisse et rapports. Cette démonstration est figée — pour tester par vous-même avec vos propres données, démarrez l'essai gratuit de 30 jours : votre clinique privée, vide et séparée, avec le guide de démarrage et la liste des fonctionnalités.</p>
               </div>
               <div className="flex gap-2 flex-wrap">
-                <Link href="/sign-up" className="inline-flex items-center gap-2 rounded-lg bg-saffron text-[hsl(226_49%_14%)] px-4 py-2.5 text-sm font-semibold hover:brightness-105 transition" data-testid="link-hero-sign-up">Créer ma clinique <ArrowRight className="size-4" /></Link>
+                <Link href="/sign-up" className="inline-flex items-center gap-2 rounded-lg bg-saffron text-[hsl(226_49%_14%)] px-4 py-2.5 text-sm font-semibold hover:brightness-105 transition" data-testid="link-hero-sign-up">Essai gratuit 30 jours <ArrowRight className="size-4" /></Link>
                 <Link href="/sign-in" className="inline-flex items-center gap-2 rounded-lg border border-primary-foreground/25 px-4 py-2.5 text-sm hover:bg-primary-foreground/10 transition" data-testid="link-hero-sign-in"><LogIn className="size-4" /> Se connecter</Link>
+                <Link href="/guide" className="inline-flex items-center gap-2 rounded-lg border border-primary-foreground/25 px-4 py-2.5 text-sm hover:bg-primary-foreground/10 transition" data-testid="link-hero-guide">Guide et fonctionnalités</Link>
               </div>
             </div>
           </div>

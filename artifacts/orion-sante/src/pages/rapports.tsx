@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Info } from "lucide-react";
+import { Download, FileText, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/hooks/use-clinic";
 import { ErrorState, Field, PageHeader, PageSkeleton, Stat } from "@/components/kit";
-import { CATEGORY, INVOICE_STATUS, METHOD, addDays, dayKey, expenseVatAmount, fcfa, fMonth, fullName, invoiceVat, monthEnd, monthKey, remaining, todayKey, vatLabel } from "@/lib/fmt";
+import { CATEGORY, INVOICE_STATUS, METHOD, addDays, dayKey, expenseVatAmount, fcfa, fDate, fMonth, fullName, invoiceVat, monthEnd, monthKey, remaining, todayKey, vatLabel } from "@/lib/fmt";
+import { downloadReportPdf, type PdfTable } from "@/lib/report-pdf";
+import { useToast } from "@/hooks/use-toast";
 
 function csv(name: string, header: string[], rows: (string | number)[][]) {
   const esc = (v: string | number) => {
@@ -37,6 +39,7 @@ function Bars({ items }: { items: { label: string; value: number; sub?: string }
 
 export default function Rapports() {
   const { data: ws, isLoading, error, refetch } = useWorkspace();
+  const { toast } = useToast();
   const t = todayKey();
   const [from, setFrom] = useState(`${t.slice(0, 7)}-01`);
   const [to, setTo] = useState(t);
@@ -104,6 +107,94 @@ export default function Rapports() {
   const pName = (id: string) => fullName(ws.patients.find((p) => p.id === id));
   const outstanding = ws.invoices.reduce((s, i) => s + remaining(i), 0);
   const tag = `${from}_${to}`;
+  // Rapports PDF (Cap, 11 déc. 2026) : en plus des exports CSV, en-tête
+  // au logo et au nom de la clinique, synthèse et tableaux détaillés.
+  const pdfBase = {
+    clinicName: ws.settings.clinicName,
+    address: ws.settings.address,
+    phone: ws.settings.phone,
+    email: ws.settings.email,
+    logo: ws.settings.logo,
+    periodLabel: `Du ${fDate(from)} au ${fDate(to)}`,
+  };
+  const notePdf = "Synthèse de gestion opérationnelle — ne constitue pas une comptabilité générale complète ni des états financiers certifiés.";
+  const breakdown = (title: string, items: { label: string; value: number; sub?: string }[]): PdfTable => ({
+    title,
+    head: ["Libellé", "Nombre", "Montant"],
+    align: ["l", "r", "r"],
+    widths: [3, 1, 1.4],
+    rows: items.map((i) => [i.label, i.sub ?? "", fcfa(i.value)]),
+    foot: ["Total", String(items.reduce((n, i) => n + (Number(i.sub) || 0), 0)), fcfa(items.reduce((n, i) => n + i.value, 0))],
+  });
+  const makePdf = (run: () => Promise<void>) => () => {
+    run().catch(() => toast({ title: "Génération du PDF impossible", description: "Réessayez ; si le problème persiste, utilisez l'export CSV.", variant: "destructive" }));
+  };
+  const synthesisPdf = makePdf(() => downloadReportPdf({
+    ...pdfBase,
+    filename: `rapport_financier_${tag}.pdf`,
+    title: "Synthèse de la période",
+    summary: [
+      { label: "Encaissé", value: fcfa(r.receipts) },
+      { label: "Dépenses", value: fcfa(r.expenses) },
+      { label: "Résultat de trésorerie", value: fcfa(r.receipts - r.expenses) },
+      { label: "Facturé sur la période (TTC)", value: fcfa(r.billed) },
+      { label: "Facturé hors taxes (HT)", value: fcfa(r.vatBilledHt) },
+      { label: "TVA collectée", value: fcfa(r.vatCollected) },
+      { label: "TVA déductible", value: fcfa(r.vatDeductible) },
+      { label: r.vatNet < 0 ? "Crédit de TVA" : "TVA nette à payer", value: fcfa(Math.abs(r.vatNet)) },
+      { label: "Reste dû global (toutes factures)", value: fcfa(outstanding) },
+    ],
+    tables: [
+      breakdown("Encaissements par prestation", r.byService),
+      breakdown("Facturé par prestation", r.byBilledService),
+      breakdown("Encaissements par mode", r.byMethod),
+      breakdown("Dépenses par catégorie", r.byCategory),
+    ],
+    note: notePdf,
+  }));
+  const paymentsPdf = makePdf(() => downloadReportPdf({
+    ...pdfBase,
+    filename: `encaissements_${tag}.pdf`,
+    landscape: true,
+    title: "Encaissements",
+    tables: [{
+      head: ["Date", "Reçu", "Patient", "Facture", "Prestation", "Mode", "Montant"],
+      align: ["l", "l", "l", "l", "l", "l", "r"],
+      widths: [1.1, 1.2, 1.8, 1.2, 1.6, 1, 1.2],
+      rows: r.pays.map((pay) => { const i = ws.invoices.find((x) => x.id === pay.invoiceId); return [fDate(pay.createdAt), pay.receiptNumber, pName(pay.patientId), i?.number ?? "", i?.service ?? "", METHOD[pay.method], fcfa(pay.amount)]; }),
+      foot: ["", "", "", "", "", "Total encaissé", fcfa(r.receipts)],
+    }],
+    note: notePdf,
+  }));
+  const expensesPdf = makePdf(() => downloadReportPdf({
+    ...pdfBase,
+    filename: `depenses_${tag}.pdf`,
+    landscape: true,
+    title: "Dépenses",
+    tables: [{
+      head: ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant", "Dont TVA"],
+      align: ["l", "l", "l", "l", "l", "r", "r"],
+      widths: [1.1, 1.9, 1.7, 1.2, 1, 1.2, 1.1],
+      rows: r.exps.map((e) => [fDate(e.createdAt), e.label, e.supplier, CATEGORY[e.category], METHOD[e.method], fcfa(e.amount), fcfa(expenseVatAmount(e))]),
+      foot: ["", "", "", "", "Total dépenses", fcfa(r.expenses), fcfa(r.vatDeductible)],
+    }],
+    note: notePdf,
+  }));
+  const invoicesPdf = makePdf(() => downloadReportPdf({
+    ...pdfBase,
+    filename: `factures_${tag}.pdf`,
+    landscape: true,
+    title: "Factures",
+    tables: [{
+      head: ["Date", "Facture", "Patient", "Prestation", "Total HT", "TVA", "Total TTC", "Payé", "Reste", "Statut"],
+      align: ["l", "l", "l", "l", "r", "r", "r", "r", "r", "l"],
+      widths: [1, 1.2, 1.6, 1.4, 1.1, 0.9, 1.1, 1, 1, 1],
+      rows: r.invs.map((i) => { const v = invoiceVat(i); return [fDate(i.createdAt), i.number, pName(i.patientId), i.service, fcfa(v.subtotal), fcfa(v.vatAmount), fcfa(i.total), fcfa(i.paid), fcfa(remaining(i)), INVOICE_STATUS[i.status]]; }),
+      foot: ["", "", "", "Totaux", fcfa(r.vatBilledHt), fcfa(r.vatCollected), fcfa(r.billed), fcfa(r.invs.reduce((n, i) => n + i.paid, 0)), fcfa(r.invs.reduce((n, i) => n + remaining(i), 0)), ""],
+    }],
+    note: notePdf,
+  }));
+
   const presets = [
     { label: "Aujourd'hui", f: t, t },
     { label: "7 jours", f: addDays(t, -6), t },
@@ -116,9 +207,13 @@ export default function Rapports() {
       <PageHeader eyebrow="Pilotage" title="Rapports financiers" sub="Synthèse opérationnelle des encaissements, dépenses et prestations."
         actions={
           <>
+            <Button onClick={synthesisPdf} data-testid="button-export-synthesis-pdf"><FileText className="size-4 mr-1.5" /> Rapport PDF</Button>
             <Button variant="outline" onClick={() => csv(`encaissements_${tag}.csv`, ["Date", "Reçu", "Patient", "Facture", "Prestation", "Mode", "Référence", "Montant FCFA"], r.pays.map((p) => { const i = ws.invoices.find((x) => x.id === p.invoiceId); return [p.createdAt, p.receiptNumber, pName(p.patientId), i?.number ?? "", i?.service ?? "", METHOD[p.method], p.reference, p.amount]; }))} data-testid="button-export-payments"><Download className="size-4 mr-1.5" /> Encaissements</Button>
+            <Button variant="outline" onClick={paymentsPdf} data-testid="button-export-payments-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
             <Button variant="outline" onClick={() => csv(`depenses_${tag}.csv`, ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant FCFA", "Dont TVA FCFA"], r.exps.map((e) => [e.createdAt, e.label, e.supplier, CATEGORY[e.category], METHOD[e.method], e.amount, expenseVatAmount(e)]))} data-testid="button-export-expenses"><Download className="size-4 mr-1.5" /> Dépenses</Button>
+            <Button variant="outline" onClick={expensesPdf} data-testid="button-export-expenses-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
             <Button variant="outline" onClick={() => csv(`factures_${tag}.csv`, ["Date", "Facture", "Patient", "Prestation", "Total HT FCFA", "Taux TVA %", "TVA FCFA", "Total TTC FCFA", "Payé FCFA", "Reste FCFA", "Statut"], r.invs.map((i) => { const v = invoiceVat(i); return [i.createdAt, i.number, pName(i.patientId), i.service, v.subtotal, v.vatRate ?? "", v.vatAmount, i.total, i.paid, remaining(i), INVOICE_STATUS[i.status]]; }))} data-testid="button-export-invoices"><Download className="size-4 mr-1.5" /> Factures</Button>
+            <Button variant="outline" onClick={invoicesPdf} data-testid="button-export-invoices-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
           </>
         } />
 
@@ -155,7 +250,7 @@ export default function Rapports() {
         <section className="panel p-5"><h3 className="font-semibold mb-4">Dépenses par catégorie</h3><Bars items={r.byCategory} /></section>
       </div>
 
-      <p className="text-xs text-muted-foreground mt-5 flex gap-2 items-start"><Info className="size-3.5 mt-0.5 shrink-0" /> Ces rapports sont des synthèses de gestion opérationnelle. Ils ne constituent pas une comptabilité générale complète ni des états financiers certifiés. Exports CSV au format point-virgule, compatibles tableur.</p>
+      <p className="text-xs text-muted-foreground mt-5 flex gap-2 items-start"><Info className="size-3.5 mt-0.5 shrink-0" /> Ces rapports sont des synthèses de gestion opérationnelle. Ils ne constituent pas une comptabilité générale complète ni des états financiers certifiés. Exports CSV au format point-virgule, compatibles tableur, et rapports PDF à l'en-tête de la clinique (logo configurable dans les paramètres).</p>
     </div>
   );
 }

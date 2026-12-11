@@ -10,6 +10,41 @@ import { computeInvoiceTotals, DEFAULT_VAT_RATE, normalizeVatRate } from "./vat"
  */
 export const DEMO_OWNER = "demo:shared";
 
+/**
+ * Logo d'exemple de la clinique de démonstration (Cap, 11 déc. 2026) :
+ * croix médicale blanche sur fond bleu nuit, anneau doré — PNG 256x256
+ * embarqué en base64 (~2 Ko) pour montrer le logo sur les rapports PDF
+ * et les documents imprimés de la démo figée.
+ */
+const DEMO_LOGO =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAHi0lEQVR42u3dy3EbSRBFUXQFfOBGdID0RjRIQYMob0gHqI2skLbz" +
+  "UQi/bnRmvXOXExMTRCHfrZdNEHM4AAAAAACABJYZXsSXp6+/vJW4Nz8+vi8EIOxAWyksQg/kymAReiBXBovQA7kyWAQfyBXBIvhA" +
+  "rgiG8AO5DXgRfCC3DQzhB3LbwCL4QG4bGMIP5LaBIfxArgSG8AO5ElgEH8h9LjCEH8htA0P4gVwJDMcJ5LKKANz+QM8WMIQfyJXA" +
+  "EH4gVwJD+IFcCXgICARzlQDc/sAcLWAIP5ArASsAYAVw+wOJLWAIP5ArASsAYAVw+wOJLeDoqObk49vPVf97T68PDnVCTn65gNs/" +
+  "J+TkMB+nvkBEAxD41X8uQugDAQg8IVgB1H+BtzIkrgEagNDv+prJwAog+M6BCKqtAOp//9CvFaquPzdOrwEE0Dz4e4dl5tdGACgV" +
+  "ji6B8CGk5gIQ/joB6D78zqK2BAig2LDPPuTOiAAMtYF2bgRgiA2wMyQAQwtnWkcAwr/NkBpQ51xRAgSw8VCuMZCf729tz+zx+aXl" +
+  "mRMAbhrEW4ewc+i3kMG9z58AsNsNNGP495AAERCAW58ISIAAth2y9D2/w/MBEiCAsrdLYvj3kAAR/F8A/r8AN9wobpX9ufR98D0M" +
+  "/4YAdq6Tybf/mq+fBAhA+EmABAhgm/Cr/POtBCQQLoBLwo9+IiABAigbfvV/+/MgAQJw82sCJEAAl73R9v3M5wKJEhjC79bXBnIl" +
+  "MIRf+EkgVwJD+IWfBHIlMIRf+EkgVwJD+IWfBHIlMAwAzEAu0wrAxzxhlkIFoPrDKhAqAOEHCVgBhB9mI00Apwwt/LhVArO1gJES" +
+  "fsCsTSoAez88D7ACCD/MTJoA7P3wPEADAJAmALc/tIBQAQg/SMAKACBNAG5/aAEaAIA0Abj9oQVoAMIPM5YmAJ/3hxnVANz+MGtp" +
+  "AnD7w6xqAG5/mLk0Abj9oQVoAAAIQP2H2VuLY2KV+nx/M70FqfC+PD6/rDq71SVx7Dwwlxyu0OPSOTlHBk+vD/4asPrtL/zYa26q" +
+  "y6HtM4Bzbv/P9zfhx80SODVDnZ8FjJnfOMA8NRXALdVJ+FFJApXXgJYNwK/+YCatAG5/mC8CEH6Ys6kE4LP/mI2qM92uAdj/YTat" +
+  "AOo/zBsBAJhKAH/bldR/dF4DKj4H0AAADQAAAQAggIr7PzAD1Wa8TQPwABBm1QoAgAAAEAAAAgBAAAC6CsCvAJFCpVlv0QD8ChDd" +
+  "6DKzVgDACgCAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABHAZvi4M3egys2UE4Gu/kEKlWbcCAFYAAAQA" +
+  "gAAAEAAAAqiBXwXCrE4uAL8KxOxUm3ErAGAFAEAAAAig6o7kQSCq87cZrfiMSwMANAAABNC4Yj0+v3g3cTf+NG8dV9SSAvB5AMxG" +
+  "1Zm2AgBWgHlrGWDOJhPA33YtEsAe4e/6K+qyAvAcAPZ/DcAqAHNFAJdXLhLAvcLf+ROqpQVwa3V6fH4hAuw6Q9VX2dYrwLnmJQFs" +
+  "Vfm7/33KsfoP+PT6sMoh//PN/Hx/M93Y/LLo8CD72P0N+/j28+KDrtAISKh/U5vhr1N9EhAIpoUAfCYA3egys1M0AF8UAjM3uQC0" +
+  "AJhVDUALgFlLFYAWADOqAWgBMGOpAjhlWBLAXuHv2FB9DgAIpqUAtAC4/TUAAKkC0ALg9g9vACQA4bcCAEgVgBYAt78GQAIwM6kC" +
+  "OMfEJIA1wz/Lx9KnaQD+TgBmLXwF8DwA9n7PAEgAZiNVAJ4HwN4f3gBIAMIfvgJ4KAiz5BmAFgAzkCoAqwBU//AGQAIQ/vAVgAQg" +
+  "/OHPAEgAwh8sABKA8IcL4BIJEMFcwRd+Arj4jSaBjFs/NfyxAiAB4Rf+cAHsLYHH5xcJ3fA8hJ8AVpeANjDPvi/8BHDVIJBA/8ov" +
+  "/ARQQgLWgPXOQfivY/nvP/jy9PWXW+Rw12H6fH8T/kbvV2d+fHxfNIATA2IlmLPyu/k1gLK3S2ILuPb2d+uv1wAIYIMb/tqBS5LA" +
+  "NeG/53tBANAG3PoEAG3ArU8AuGEgkxvBvW584V9JACSw7YAaUmdaJfwEYGidIQEQwJ4DnDzEzo0ADHTYUDsjAiCCoGF3Fg0FQAL1" +
+  "hr9TAFJfd7fwE0DTQFQKx8yvjQDQJixbBqjrz40bBEACc8mgOkJ///AfDofD0fHsO/DpIhD8fSGAQgFIkYHQ12E59S9YA6wJAj9n" +
+  "/dcAmgWnixAE3gqAICEI/MQrgDXA+iDkc9Z/DSCoLQB/4qxvBT7HJAB63f5nCwBAcAPQAoD5bv+LGwAJAPOE3woAWAG2NQyAmrf/" +
+  "1Q2ABID+4bcCAFaA+xoHQI3b/+YGQAJA3/CvsgKQANAz/Ks9AyABoF/4VxMAgJ6sJgAtAOh1+6/eAEgA6BP+w+HMLwS5Bl8iAtS/" +
+  "XEe3HxgQ/gYCIAGgfoZG9xcACH/BZwCeCwD1L80x6wsDhL9YA9AGgFqX40h7wYDwF2gA2gAEf/9LsNQtTAQQ/GABkAGEngDIAEJP" +
+  "AGQAoScAUoCwAwAAAAAA3MRvp9NqqB258/wAAAAASUVORK5CYII=";
+
 export type ClinicData = Omit<ReturnType<typeof GetWorkspaceResponse.parse>, "isDemo" | "role">;
 export const id = () => randomUUID();
 export const now = () => new Date().toISOString();
@@ -77,6 +112,9 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     email: "",
     receiptFooter: "Merci de votre confiance. Conservez ce reçu.",
     vatRate: DEFAULT_VAT_RATE,
+    // Logo d'exemple dans la démo seulement : une vraie clinique configure
+    // le sien à la création ou dans les paramètres.
+    ...(isDemo ? { logo: DEMO_LOGO } : {}),
     services: [
       { id: "general", name: "Médecine générale", price: 5000 },
       { id: "pediatric", name: "Pédiatrie", price: 7500 },

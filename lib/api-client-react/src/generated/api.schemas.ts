@@ -270,6 +270,11 @@ export interface Settings {
      * @maximum 100
      */
   vatRate?: number;
+  /**
+     * Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo.
+     * @maxLength 300000
+     */
+  logo?: string;
   services: Service[];
   practitioners: string[];
 }

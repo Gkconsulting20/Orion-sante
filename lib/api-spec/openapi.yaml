@@ -624,6 +624,7 @@ components:
         email: { type: string, maxLength: 150 }
         receiptFooter: { type: string, maxLength: 500 }
         vatRate: { type: number, minimum: 0, maximum: 100, default: 18, description: "Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture." }
+        logo: { type: string, maxLength: 300000, description: "Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo." }
         services:
           type: array
           items: { $ref: "#/components/schemas/Service" }

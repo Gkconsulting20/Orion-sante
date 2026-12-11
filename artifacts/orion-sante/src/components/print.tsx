@@ -29,10 +29,13 @@ export function PrintProvider({ children }: { children: ReactNode }) {
 function Letterhead({ s, kind, number, date }: { s: Settings; kind: string; number: string; date: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "2px solid #1c2a52", paddingBottom: 12, marginBottom: 16 }}>
-      <div>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+        {s.logo && <img src={s.logo} alt="" style={{ height: 52, maxWidth: 120, objectFit: "contain" }} />}
+        <div>
         <div style={{ fontSize: 20, fontWeight: 700, color: "#1c2a52" }}>{s.clinicName}</div>
         {s.address && <div style={{ fontSize: 11 }}>{s.address}</div>}
         <div style={{ fontSize: 11 }}>{[s.phone, s.email].filter(Boolean).join(" · ")}</div>
+        </div>
       </div>
       <div style={{ textAlign: "right" }}>
         <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#9a6a12", fontWeight: 700 }}>{kind}</div>

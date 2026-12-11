@@ -82,6 +82,8 @@ export const getWorkspaceResponseSettingsVatRateDefault = 18;
 export const getWorkspaceResponseSettingsVatRateMin = 0;
 export const getWorkspaceResponseSettingsVatRateMax = 100;
 
+export const getWorkspaceResponseSettingsLogoMax = 300000;
+
 
 export const getWorkspaceResponseSettingsServicesItemPriceMin = 0;
 
@@ -192,6 +194,7 @@ export const GetWorkspaceResponse = zod.object({
   "email": zod.string().max(getWorkspaceResponseSettingsEmailMax),
   "receiptFooter": zod.string().max(getWorkspaceResponseSettingsReceiptFooterMax),
   "vatRate": zod.number().min(getWorkspaceResponseSettingsVatRateMin).max(getWorkspaceResponseSettingsVatRateMax).default(getWorkspaceResponseSettingsVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
+  "logo": zod.string().max(getWorkspaceResponseSettingsLogoMax).optional().describe('Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo.'),
   "services": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string().min(1),
@@ -730,6 +733,8 @@ export const updateSettingsBodyVatRateDefault = 18;
 export const updateSettingsBodyVatRateMin = 0;
 export const updateSettingsBodyVatRateMax = 100;
 
+export const updateSettingsBodyLogoMax = 300000;
+
 
 export const updateSettingsBodyServicesItemPriceMin = 0;
 
@@ -742,6 +747,7 @@ export const UpdateSettingsBody = zod.object({
   "email": zod.string().max(updateSettingsBodyEmailMax),
   "receiptFooter": zod.string().max(updateSettingsBodyReceiptFooterMax),
   "vatRate": zod.number().min(updateSettingsBodyVatRateMin).max(updateSettingsBodyVatRateMax).default(updateSettingsBodyVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
+  "logo": zod.string().max(updateSettingsBodyLogoMax).optional().describe('Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo.'),
   "services": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string().min(1),
@@ -764,6 +770,8 @@ export const updateSettingsResponseVatRateDefault = 18;
 export const updateSettingsResponseVatRateMin = 0;
 export const updateSettingsResponseVatRateMax = 100;
 
+export const updateSettingsResponseLogoMax = 300000;
+
 
 export const updateSettingsResponseServicesItemPriceMin = 0;
 
@@ -776,6 +784,7 @@ export const UpdateSettingsResponse = zod.object({
   "email": zod.string().max(updateSettingsResponseEmailMax),
   "receiptFooter": zod.string().max(updateSettingsResponseReceiptFooterMax),
   "vatRate": zod.number().min(updateSettingsResponseVatRateMin).max(updateSettingsResponseVatRateMax).default(updateSettingsResponseVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
+  "logo": zod.string().max(updateSettingsResponseLogoMax).optional().describe('Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo.'),
   "services": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string().min(1),

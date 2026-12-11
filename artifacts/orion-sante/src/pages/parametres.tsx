@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useRefresh, useWorkspace } from "@/hooks/use-clinic";
 import { ErrorState, Field, PageHeader, PageSkeleton } from "@/components/kit";
+import { LogoField } from "@/components/logo-field";
 import { errMsg, intOnly } from "@/lib/fmt";
 import { can } from "@/lib/roles";
 
@@ -30,7 +31,7 @@ export default function Parametres() {
     if (ws && !inited.current) {
       inited.current = true;
       const s = ws.settings;
-      setF({ clinicName: s.clinicName, address: s.address, phone: s.phone, email: s.email, receiptFooter: s.receiptFooter, vatRate: s.vatRate ?? 18 });
+      setF({ clinicName: s.clinicName, address: s.address, phone: s.phone, email: s.email, receiptFooter: s.receiptFooter, vatRate: s.vatRate ?? 18, logo: s.logo ?? "" });
       const rate = typeof s.vatRate === "number" && Number.isFinite(s.vatRate) ? s.vatRate : 18;
       if (rate === 0) setVatMode("0");
       else if (rate === 18) setVatMode("18");
@@ -91,6 +92,7 @@ export default function Parametres() {
             <Field label="Téléphone"><input className="field" maxLength={30} value={f.phone} onChange={(e) => set("phone", e.target.value)} data-testid="input-clinic-phone" /></Field>
             <Field label="E-mail"><input className="field" type="email" maxLength={150} value={f.email} onChange={(e) => set("email", e.target.value)} data-testid="input-clinic-email" /></Field>
           </div>
+          <Field label="Logo de la clinique"><LogoField value={f.logo ?? ""} onChange={(logo) => setF({ ...f, logo })} disabled={!canWrite} /></Field>
           <Field label="Pied de page des reçus"><textarea className="field" maxLength={500} value={f.receiptFooter} onChange={(e) => set("receiptFooter", e.target.value)} data-testid="input-receipt-footer" /></Field>
         </section>
 

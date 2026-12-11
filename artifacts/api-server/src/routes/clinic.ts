@@ -191,6 +191,18 @@ function activity(data: ClinicData, kind: string, label: string) {
 
 type Schema<T> = { safeParse: (input: unknown) => { success: true; data: T } | { success: false } };
 type ActionCtx = { platform: PlatformData | null; owner: string };
+
+/**
+ * Démo figée (Cap, 11 déc. 2026) : la clinique de démonstration partagée
+ * est en LECTURE SEULE. Ce n'est pas une entreprise de test que chaque
+ * visiteur modifie — c'est une entreprise fictive aux données figées,
+ * identique pour tous, restaurée chaque nuit. Toute écriture anonyme est
+ * refusée ; pour essayer avec ses propres données, on crée son compte.
+ */
+const DEMO_READONLY_MESSAGE = "La démonstration est en lecture seule : les données sont figées. Créez votre compte gratuit pour essayer Orion Santé avec vos propres données.";
+function assertNotDemo(isDemo: boolean) {
+  if (isDemo) fail(DEMO_READONLY_MESSAGE, 403);
+}
 function mutation<T, R>(
   method: "post" | "put", path: string, schema: Schema<T>,
   output: { parse: (input: unknown) => R },
@@ -203,6 +215,7 @@ function mutation<T, R>(
     const ctx = context(req, res);
     const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
     try {
+      assertNotDemo(ctx.isDemo);
       await assertSubscriptionActive(owner, ctx.userId);
       const result = await withClinic(owner, ctx.isDemo, true,
         (data, platform) => output.parse(action(data, parsed.data, req, { platform, owner })),
@@ -324,6 +337,7 @@ router.delete("/patients/:id", async (req, res): Promise<void> => {
   const ctx = context(req, res);
   const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
   try {
+    assertNotDemo(ctx.isDemo);
     await assertSubscriptionActive(owner, ctx.userId);
     const result = await withClinic(owner, ctx.isDemo, true, (data) => {
       const params = DeletePatientParams.safeParse(req.params);
@@ -352,7 +366,7 @@ router.get("/patients/:id/export", async (req, res): Promise<void> => {
   const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
   try {
     await assertSubscriptionActive(owner, ctx.userId);
-    const result = await withClinic(owner, ctx.isDemo, true, (data) => {
+    const result = await withClinic(owner, ctx.isDemo, !ctx.isDemo, (data) => {
       const params = ExportPatientParams.safeParse(req.params);
       if (!params.success) fail("Identifiant invalide.");
       const patient = requirePatient(data, params.data.id);
@@ -406,6 +420,7 @@ router.delete("/members/:userId", async (req, res): Promise<void> => {
   const ctx = context(req, res);
   const owner = ctx.userId ? await resolveClinicOwner(ctx.userId) : ctx.owner;
   try {
+    assertNotDemo(ctx.isDemo);
     await assertSubscriptionActive(owner, ctx.userId);
     const result = await withClinic(owner, ctx.isDemo, true, (data) => {
       const params = DeleteMemberParams.safeParse(req.params);
@@ -499,9 +514,15 @@ mutation("post", "/expenses", CreateExpenseBody, CreateExpenseResponse, (data, i
 mutation("put", "/settings", UpdateSettingsBody, UpdateSettingsResponse, (data, input, req) => {
   if (!input.clinicName.trim() || input.services.some(s => !s.name.trim() || !Number.isSafeInteger(s.price))) fail("Vérifiez le nom de l’établissement et les tarifs.");
   if (new Set(input.services.map(s => s.id)).size !== input.services.length) fail("Les identifiants de services doivent être uniques.");
+  // Logo de la clinique (Cap, 11 déc. 2026) : image PNG ou JPEG en data
+  // URL base64, redimensionnée côté navigateur. Vide ou absent = pas de logo.
+  const logo = (input.logo ?? "").trim();
+  if (logo && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo)) {
+    fail("Le logo doit être une image PNG ou JPEG.");
+  }
   // TVA (décision Cap, 21 nov. 2026) : taux de la clinique, 0–100 %, défaut 18 %.
   // Le schéma zod applique déjà min/max et le défaut ; on normalise par sécurité.
-  data.settings = { ...input, vatRate: normalizeVatRate(input.vatRate ?? data.settings.vatRate) };
+  data.settings = { ...input, logo: logo || undefined, vatRate: normalizeVatRate(input.vatRate ?? data.settings.vatRate) };
   activity(data, "settings", "Paramètres de l’établissement mis à jour");
   audit(data, req, "settings.update", "settings", "clinic", "Paramètres de l’établissement mis à jour");
   return data.settings;

@@ -169,9 +169,13 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="bg-saffron/95 text-[hsl(226_49%_14%)]" data-testid="banner-demo">
             <div className="max-w-[1320px] mx-auto px-4 md:px-8 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
               <span className="inline-flex items-center gap-2 font-semibold"><FlaskConical className="size-4" /> Démonstration</span>
-              <span className="font-medium">Données fictives — ne pas saisir de données réelles.</span>
-              <span className="opacity-75 text-xs hidden lg:inline">Espace de démonstration isolé pour ce navigateur.</span>
-              <Link href="/sign-in" className="ml-auto text-xs font-semibold underline underline-offset-4 decoration-2" data-testid="link-banner-sign-in">Se connecter pour ma clinique</Link>
+              <span className="font-medium">Données fictives et figées — démonstration en lecture seule.</span>
+              <span className="opacity-75 text-xs hidden lg:inline">Créez votre clinique pour essayer avec vos propres données.</span>
+              <span className="ml-auto flex items-center gap-4">
+              <Link href="/guide" className="text-xs font-semibold underline underline-offset-4 decoration-2" data-testid="link-banner-guide">Guide et fonctionnalités</Link>
+              <Link href="/sign-up" className="text-xs font-semibold underline underline-offset-4 decoration-2" data-testid="link-banner-sign-up">Essai gratuit 30 jours</Link>
+              <Link href="/sign-in" className="text-xs font-semibold underline underline-offset-4 decoration-2" data-testid="link-banner-sign-in">Se connecter</Link>
+            </span>
             </div>
           </div>
         )}

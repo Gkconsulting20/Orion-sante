@@ -4,7 +4,9 @@ import type { TrialStatus } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/kit";
 import { errMsg, fDate } from "@/lib/fmt";
-import { useRefreshTrial, useStartTrial } from "@/hooks/use-clinic";
+import { useRefreshTrial, useStartTrial, useWorkspace } from "@/hooks/use-clinic";
+import { useUpdateSettings } from "@workspace/api-client-react";
+import { LogoField } from "@/components/logo-field";
 import { clearTrialRef, readTrialRef } from "@/lib/trial-ref";
 
 /** Libellé des jours restants d'un essai actif. */
@@ -35,7 +37,11 @@ export function TrialBanner({ status }: { status: TrialStatus }) {
 export function TrialStartCard({ defaultClinicName }: { defaultClinicName: string }) {
   const start = useStartTrial();
   const refreshTrial = useRefreshTrial();
+  const { data: ws } = useWorkspace();
+  const updateSettings = useUpdateSettings();
   const [f, setF] = useState({ clinicName: defaultClinicName, contactName: "", phone: "", email: "" });
+  // Logo configurable dès la création de la clinique (Cap, 11 déc. 2026).
+  const [logo, setLogo] = useState("");
   const [err, setErr] = useState("");
   const [done, setDone] = useState<TrialStatus | null>(null);
 
@@ -56,6 +62,24 @@ export function TrialStartCard({ defaultClinicName }: { defaultClinicName: strin
         },
       });
       clearTrialRef();
+      // Identité de la clinique (nom, téléphone, e-mail, logo) enregistrée
+      // dans les paramètres dès la création. Un échec ici ne bloque pas
+      // l'essai déjà démarré : tout reste modifiable dans Paramètres.
+      if (ws) {
+        try {
+          await updateSettings.mutateAsync({
+            data: {
+              ...ws.settings,
+              clinicName: f.clinicName.trim(),
+              phone: f.phone.trim(),
+              email: f.email.trim(),
+              logo: logo || undefined,
+            },
+          });
+        } catch {
+          // Silencieux : l'essai est démarré, l'identité se corrige dans Paramètres.
+        }
+      }
       setDone(result);
       await refreshTrial();
     } catch (error) {
@@ -110,6 +134,11 @@ export function TrialStartCard({ defaultClinicName }: { defaultClinicName: strin
             <Field label="E-mail (facultatif)">
               <input className="field" type="email" value={f.email} maxLength={150} onChange={(e) => setF({ ...f, email: e.target.value })} data-testid="input-trial-email" />
             </Field>
+            <div className="sm:col-span-2">
+              <Field label="Logo de la clinique (facultatif)">
+                <LogoField value={logo} onChange={setLogo} testId="trial-logo" />
+              </Field>
+            </div>
             {err && <p className="text-sm text-destructive sm:col-span-2" data-testid="trial-error">{err}</p>}
             <div className="sm:col-span-2">
               <Button type="submit" disabled={start.isPending} data-testid="button-start-trial">

@@ -13,7 +13,18 @@ import { Link } from "wouter";
 export function GuideContent() {
   return (
     <div className="panel p-5 md:p-6 rise space-y-5 text-sm max-w-3xl">
-      <h3 className="font-semibold text-base">Ce que permet Orion Santé</h3>
+      <h3 className="font-semibold text-base">Guide de démarrage</h3>
+      <p className="text-muted-foreground">La démonstration publique est figée, en lecture seule : elle montre toutes les fonctionnalités avec des données fictives. Pour tester par vous-même, démarrez l'essai gratuit de 30 jours — votre clinique privée, vide et séparée.</p>
+      <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground">
+        <li><b className="text-foreground">Créez votre compte</b> avec le bouton « Démarrer l'essai gratuit » (connexion Google ou e-mail et mot de passe).</li>
+        <li><b className="text-foreground">Démarrez l'essai de 30 jours</b> depuis le tableau de bord : nom de la clinique, contact, téléphone — et le logo de votre clinique, configurable dès la création.</li>
+        <li><b className="text-foreground">Réglez vos paramètres</b> : adresse, téléphone, e-mail, logo, pied de page des reçus, taux de TVA (0 %, 18 % ou personnalisé), tarifs des prestations et praticiens.</li>
+        <li><b className="text-foreground">Créez vos premiers dossiers patients</b> (avec le consentement du patient), puis enregistrez consultations et rendez-vous.</li>
+        <li><b className="text-foreground">Facturez et encaissez</b> : ouvrez la caisse, émettez les factures (HT / TVA / TTC), enregistrez les règlements en espèces ou Mobile Money, imprimez factures et reçus à l'en-tête de votre clinique.</li>
+        <li><b className="text-foreground">Suivez vos rapports</b> : encaissements, dépenses, TVA collectée / déductible / nette, exports CSV et rapports PDF au logo de votre clinique.</li>
+        <li><b className="text-foreground">Invitez votre équipe</b> avec les rôles Propriétaire, Médecin, Secrétaire et Comptable ; le journal d'activité trace qui a fait quoi.</li>
+      </ol>
+      <h3 className="font-semibold text-base pt-2">Liste des fonctionnalités</h3>
       <p className="text-muted-foreground">Orion Santé est le logiciel de gestion des cliniques d'ORIONEXA, en français, montants en francs CFA (FCFA). Voici ce qu'une clinique peut faire avec :</p>
       <section>
         <h4 className="font-semibold mb-1">Patients</h4>
@@ -29,7 +40,7 @@ export function GuideContent() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">TVA</h4>
-        <p className="text-muted-foreground">Taux de TVA de la clinique : 0 % (exonérée), 18 % (taux normal, défaut) ou taux personnalisé entre 0 et 100 %. La TVA est calculée à la création de chaque facture ; les factures déjà émises ne changent pas. Les dépenses peuvent indiquer un montant « Dont TVA déductible ». Les rapports affichent la TVA collectée, la TVA déductible et la TVA nette à payer (ou le crédit de TVA), avec exports CSV enrichis.</p>
+        <p className="text-muted-foreground">Taux de TVA de la clinique : 0 % (exonérée), 18 % (taux normal, défaut) ou taux personnalisé entre 0 et 100 %. La TVA est calculée à la création de chaque facture ; les factures déjà émises ne changent pas. Les dépenses peuvent indiquer un montant « Dont TVA déductible ». Les rapports affichent la TVA collectée, la TVA déductible et la TVA nette à payer (ou le crédit de TVA), avec exports CSV et rapports PDF enrichis.</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">Caisse et dépenses</h4>
@@ -37,7 +48,11 @@ export function GuideContent() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">Rapports</h4>
-        <p className="text-muted-foreground">Recettes et dépenses de la période, répartition des encaissements par mode de paiement, TVA collectée / déductible / nette, graphiques d'activité, exports CSV.</p>
+        <p className="text-muted-foreground">Recettes et dépenses de la période, répartition des encaissements par mode de paiement et par prestation, TVA collectée / déductible / nette, graphiques d'activité. Exports CSV (encaissements, dépenses, factures) et rapports PDF — synthèse de la période et tableaux détaillés — à l'en-tête de votre clinique, avec son logo.</p>
+      </section>
+      <section>
+        <h4 className="font-semibold mb-1">Identité et logo de la clinique</h4>
+        <p className="text-muted-foreground">Nom, adresse, téléphone, e-mail et logo de la clinique, configurables dès la création de la clinique puis modifiables dans les paramètres. Le logo (image PNG ou JPEG) apparaît sur les rapports PDF et les documents imprimés : factures, reçus et ordonnances.</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">Protection des données et rôles</h4>
