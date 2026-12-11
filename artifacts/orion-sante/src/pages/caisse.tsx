@@ -25,7 +25,7 @@ export default function Caisse() {
   const rows = useMemo<Row[]>(() => {
     if (!ws) return [];
     const ins: Row[] = ws.payments.map((p) => ({ id: p.id, at: p.createdAt, dir: "in", label: `Reçu ${p.receiptNumber}`, sub: fullName(ws.patients.find((x) => x.id === p.patientId)), method: p.method, amount: p.amount }));
-    const outs: Row[] = ws.expenses.map((e) => ({ id: e.id, at: e.createdAt, dir: "out", label: e.label, sub: `${categoryLabel(ws.settings, e.category)}${e.supplier ? ` · ${e.supplier}` : ""}`, method: e.method, amount: e.amount }));
+    const outs: Row[] = ws.expenses.map((e) => ({ id: e.id, at: e.createdAt, dir: "out", label: e.label, sub: `${categoryLabel(ws.settings, e.category)}${e.service ? ` · ${e.service}` : ""}${e.supplier ? ` · ${e.supplier}` : ""}`, method: e.method, amount: e.amount }));
     return [...ins, ...outs].sort((a, b) => b.at.localeCompare(a.at));
   }, [ws]);
 

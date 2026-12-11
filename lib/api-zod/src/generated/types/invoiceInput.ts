@@ -11,7 +11,11 @@ export interface InvoiceInput {
   /** @minLength 1 */
   patientId: string;
   visitId?: string;
-  /** @minLength 1 */
+  /**
+     * Service / activité défini par la clinique dans ses paramètres (ex. Radiologie)
+     * @minLength 1
+     * @maxLength 100
+     */
   service: string;
   /**
      * @minItems 1

@@ -33,6 +33,11 @@ export interface Settings {
      * @maxLength 300000
      */
   logo?: string;
+  /**
+     * Services / activités définis par la clinique (ajout, renommage, retrait d'un service inutilisé). Les consultations, factures et dépenses rattachées portent le nom du service ; les rapports ventilent par activité.
+     * @minItems 1
+     * @maxItems 100
+     */
   services: Service[];
   practitioners: string[];
   /**

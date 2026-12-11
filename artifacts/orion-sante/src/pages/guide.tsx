@@ -18,7 +18,7 @@ export function GuideContent() {
       <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground">
         <li><b className="text-foreground">Créez votre compte</b> avec le bouton « Démarrer l'essai gratuit » (connexion Google ou e-mail et mot de passe).</li>
         <li><b className="text-foreground">Démarrez l'essai de 30 jours</b> depuis le tableau de bord : nom de la clinique, contact, téléphone — et le logo de votre clinique, configurable dès la création.</li>
-        <li><b className="text-foreground">Réglez vos paramètres</b> : adresse, téléphone, e-mail, logo, pied de page des reçus, taux de TVA (0 %, 18 % ou personnalisé), tarifs des prestations, praticiens et catégories de dépenses définies par votre clinique.</li>
+        <li><b className="text-foreground">Réglez vos paramètres</b> : adresse, téléphone, e-mail, logo, pied de page des reçus, taux de TVA (0 %, 18 % ou personnalisé), services et tarifs définis par votre clinique (radiologie, laboratoire, maternité…), praticiens et catégories de dépenses définies par votre clinique.</li>
         <li><b className="text-foreground">Créez vos premiers dossiers patients</b> (avec le consentement du patient), puis enregistrez consultations et rendez-vous.</li>
         <li><b className="text-foreground">Facturez et encaissez</b> : ouvrez la caisse, émettez les factures (HT / TVA / TTC), enregistrez les règlements en espèces ou Mobile Money, imprimez factures et reçus à l'en-tête de votre clinique.</li>
         <li><b className="text-foreground">Suivez vos rapports</b> : encaissements, dépenses, TVA collectée / déductible / nette, exports CSV et rapports PDF au logo de votre clinique.</li>
@@ -47,8 +47,12 @@ export function GuideContent() {
         <p className="text-muted-foreground">Ouverture et fermeture de la caisse, fond de caisse, journal des mouvements d'espèces ; enregistrement des dépenses de la clinique. Les catégories de dépenses sont définies par votre clinique dans les paramètres (ajout, renommage, retrait d'une catégorie inutilisée) : les 5 catégories proposées au départ — Consommables, Salaires, Eau / électricité, Équipement, Autre — ne sont qu'un point de départ, vous pouvez créer par exemple « Loyer » ou « Assurance ». Une catégorie déjà utilisée ne peut pas être retirée, pour garder l'historique et les rapports lisibles. Un encaissement met à jour la facture, la caisse et les rapports en même temps, sans double comptage.</p>
       </section>
       <section>
+        <h4 className="font-semibold mb-1">Services et comptabilité par activités</h4>
+        <p className="text-muted-foreground">Les services que votre clinique offre sont définis par vous dans les paramètres (ajout, renommage, retrait d'un service inutilisé) : médecine générale, pédiatrie, gynécologie, laboratoire, radiologie, soins infirmiers au départ, puis les vôtres — maternité, chirurgie, dentisterie… Chaque consultation et chaque facture est rattachée à un service, et une dépense peut être rattachée à une activité. Les rapports donnent alors, par activité : le facturé, l'encaissé, les dépenses rattachées et le résultat direct. Les charges générales (loyer, salaires) restent « non affectées » si vous ne les rattachez pas : aucune répartition n'est inventée. Un service déjà utilisé ne peut pas être retiré, seulement renommé, pour garder l'historique lisible.</p>
+      </section>
+      <section>
         <h4 className="font-semibold mb-1">Rapports</h4>
-        <p className="text-muted-foreground">Recettes et dépenses de la période, répartition des encaissements par mode de paiement et par prestation, TVA collectée / déductible / nette, graphiques d'activité. Exports CSV (encaissements, dépenses, factures) et rapports PDF — synthèse de la période et tableaux détaillés — à l'en-tête de votre clinique, avec son logo.</p>
+        <p className="text-muted-foreground">Recettes et dépenses de la période, résultat par activité, répartition des encaissements par mode de paiement et par prestation, TVA collectée / déductible / nette, graphiques d'activité. Exports CSV (activités, encaissements, dépenses, factures) et rapports PDF — synthèse de la période avec le résultat par activité, et tableaux détaillés — à l'en-tête de votre clinique, avec son logo.</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">Identité et logo de la clinique</h4>

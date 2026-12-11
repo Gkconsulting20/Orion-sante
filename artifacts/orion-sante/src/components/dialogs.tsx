@@ -238,9 +238,11 @@ export function VisitDialog({ open, onOpenChange, ws, visit, defaults, title }: 
             {patient?.allergies && (
               <div className="sm:col-span-2 text-sm rounded-lg bg-destructive/10 text-destructive px-3 py-2 flex gap-2"><AlertTriangle className="size-4 mt-0.5" /> Allergies : {patient.allergies}</div>
             )}
-            <Field label="Prestation">
-              <input className="field" list="svc-list" value={f.service} maxLength={100} onChange={(e) => set("service", e.target.value)} data-testid="input-service" />
-              <datalist id="svc-list">{ws.settings.services.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+            <Field label="Service / activité" hint="Défini dans Paramètres → Services (ajoutez-y par exemple Radiologie).">
+              <select className="field" value={f.service} onChange={(e) => set("service", e.target.value)} data-testid="select-service">
+                {f.service && !ws.settings.services.some((s) => s.name === f.service) && <option value={f.service}>{f.service}</option>}
+                {ws.settings.services.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+              </select>
             </Field>
             <Field label="Praticien">
               <input className="field" list="prac-list" value={f.practitioner} maxLength={100} onChange={(e) => set("practitioner", e.target.value)} data-testid="input-practitioner" />
@@ -354,9 +356,11 @@ export function InvoiceDialog({ open, onOpenChange, ws, patientId, visitId, onCr
                 {visits.map((v) => <option key={v.id} value={v.id}>{fDateTime(v.scheduledAt)} · {v.service}</option>)}
               </select>
             </Field>
-            <Field label="Prestation principale" className="sm:col-span-2">
-              <input className="field" list="svc-list-inv" value={service} onChange={(e) => setService(e.target.value)} data-testid="input-invoice-service" />
-              <datalist id="svc-list-inv">{ws.settings.services.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+            <Field label="Service / activité" className="sm:col-span-2" hint="La facture est rattachée à cette activité dans les rapports. Services définis dans Paramètres.">
+              <select className="field" value={service} onChange={(e) => setService(e.target.value)} data-testid="select-invoice-service">
+                {service && !ws.settings.services.some((s) => s.name === service) && <option value={service}>{service}</option>}
+                {ws.settings.services.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+              </select>
             </Field>
           </div>
           <div className="rounded-xl border overflow-hidden">
@@ -376,7 +380,7 @@ export function InvoiceDialog({ open, onOpenChange, ws, patientId, visitId, onCr
             ))}
             <div className="flex flex-wrap gap-1.5 px-3 py-2.5 border-t bg-background/60">
               <Button type="button" size="sm" variant="outline" onClick={() => setLines((ls) => [...ls, { label: "", quantity: "1", unitPrice: "" }])} data-testid="button-add-line"><Plus className="size-3.5 mr-1" /> Ligne libre</Button>
-              {ws.settings.services.slice(0, 6).map((s) => (
+              {ws.settings.services.map((s) => (
                 <button key={s.id} type="button" className="text-xs px-2.5 py-1 rounded-full bg-accent text-accent-foreground hover:brightness-95 transition" onClick={() => setLines((ls) => [...ls, { label: s.name, quantity: "1", unitPrice: String(s.price) }])} data-testid={`button-add-service-${s.id}`}>
                   + {s.name}
                 </button>
@@ -551,13 +555,13 @@ export function ReceiptDialog({ open, onOpenChange, ws, payment }: Base & { ws: 
 /* ---------------- Expense ---------------- */
 export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace }) {
   const categories = expenseCategoriesOf(ws.settings);
-  const [f, setF] = useState({ label: "", supplier: "", category: categories[0]?.id ?? "supplies", amount: "", method: "cash" as PaymentInputMethod, vatAmount: "" });
+  const [f, setF] = useState({ label: "", supplier: "", category: categories[0]?.id ?? "supplies", service: "", amount: "", method: "cash" as PaymentInputMethod, vatAmount: "" });
   const [error, setError] = useState("");
   const create = useCreateExpense();
   const refresh = useRefresh();
   const { toast } = useToast();
   useEffect(() => {
-    if (open) { setError(""); setF({ label: "", supplier: "", category: categories[0]?.id ?? "supplies", amount: "", method: ws.cashSession.isOpen ? "cash" : "bank", vatAmount: "" }); }
+    if (open) { setError(""); setF({ label: "", supplier: "", category: categories[0]?.id ?? "supplies", service: "", amount: "", method: ws.cashSession.isOpen ? "cash" : "bank", vatAmount: "" }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -568,7 +572,7 @@ export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace
     if (a < 1 || a > 100_000_000) return setError("Montant invalide.");
     const vat = intOnly(f.vatAmount);
     if (vat < 0 || vat > a) return setError("La TVA déductible ne peut pas dépasser le montant de la dépense.");
-    const data: ExpenseInput = { label: f.label.trim(), supplier: f.supplier.trim(), category: f.category, amount: a, method: f.method, ...(vat > 0 ? { vatAmount: vat } : {}) };
+    const data: ExpenseInput = { label: f.label.trim(), supplier: f.supplier.trim(), category: f.category, amount: a, method: f.method, ...(vat > 0 ? { vatAmount: vat } : {}), ...(f.service ? { service: f.service } : {}) };
     try {
       await create.mutateAsync({ data });
       await refresh();
@@ -600,6 +604,12 @@ export function ExpenseDialog({ open, onOpenChange, ws }: Base & { ws: Workspace
               </select>
             </Field>
           </div>
+          <Field label="Activité rattachée (optionnel)" hint="Pour le résultat par activité. Laisser « Non affectée » pour les charges générales (loyer, salaires…) : aucune imputation n'est inventée.">
+            <select className="field" value={f.service} onChange={(e) => setF({ ...f, service: e.target.value })} data-testid="select-expense-service">
+              <option value="">Non affectée</option>
+              {ws.settings.services.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+            </select>
+          </Field>
           <Field label="Montant (FCFA)"><input className="field num text-lg h-11" inputMode="numeric" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d]/g, "") })} data-testid="input-expense-amount" /></Field>
           <Field label="Dont TVA déductible (FCFA)" hint="TVA incluse dans ce montant, récupérable sur la déclaration. Laisser vide si aucune.">
             <input className="field num h-11" inputMode="numeric" value={f.vatAmount} onChange={(e) => setF({ ...f, vatAmount: e.target.value.replace(/[^\d]/g, "") })} data-testid="input-expense-vat" />

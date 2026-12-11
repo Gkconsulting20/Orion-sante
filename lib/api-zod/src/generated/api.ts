@@ -43,6 +43,7 @@ export const getWorkspaceResponseVisitsItemOneBloodPressureMax = 30;
 export const getWorkspaceResponseVisitsItemOneWeightMax = 20;
 
 
+export const getWorkspaceResponseInvoicesItemOneServiceMax = 100;
 
 export const getWorkspaceResponseInvoicesItemOneLinesItemLabelMax = 200;
 
@@ -70,6 +71,8 @@ export const getWorkspaceResponseExpensesItemOneAmountMax = 100000000;
 export const getWorkspaceResponseExpensesItemOneVatAmountMin = 0;
 export const getWorkspaceResponseExpensesItemOneVatAmountMax = 100000000;
 
+export const getWorkspaceResponseExpensesItemOneServiceMax = 100;
+
 export const getWorkspaceResponseSettingsClinicNameMax = 150;
 
 export const getWorkspaceResponseSettingsAddressMax = 300;
@@ -86,8 +89,14 @@ export const getWorkspaceResponseSettingsVatRateMax = 100;
 
 export const getWorkspaceResponseSettingsLogoMax = 300000;
 
+export const getWorkspaceResponseSettingsServicesItemIdMax = 100;
+
+export const getWorkspaceResponseSettingsServicesItemNameMax = 100;
 
 export const getWorkspaceResponseSettingsServicesItemPriceMin = 0;
+export const getWorkspaceResponseSettingsServicesItemPriceMax = 100000000;
+
+export const getWorkspaceResponseSettingsServicesMax = 100;
 
 export const getWorkspaceResponseSettingsExpenseCategoriesItemIdMax = 100;
 
@@ -153,7 +162,7 @@ export const GetWorkspaceResponse = zod.object({
   "invoices": zod.array(zod.object({
   "patientId": zod.string().min(1),
   "visitId": zod.string().optional(),
-  "service": zod.string().min(1),
+  "service": zod.string().min(1).max(getWorkspaceResponseInvoicesItemOneServiceMax).describe('Service / activité défini par la clinique dans ses paramètres (ex. Radiologie)'),
   "lines": zod.array(zod.object({
   "label": zod.string().min(1).max(getWorkspaceResponseInvoicesItemOneLinesItemLabelMax),
   "quantity": zod.number().int().min(1).max(getWorkspaceResponseInvoicesItemOneLinesItemQuantityMax),
@@ -190,7 +199,8 @@ export const GetWorkspaceResponse = zod.object({
   "category": zod.string().min(1).max(getWorkspaceResponseExpensesItemOneCategoryMax).describe('Identifiant d\'une catégorie de dépenses configurée par la clinique dans ses paramètres'),
   "amount": zod.number().int().min(1).max(getWorkspaceResponseExpensesItemOneAmountMax),
   "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
-  "vatAmount": zod.number().int().min(getWorkspaceResponseExpensesItemOneVatAmountMin).max(getWorkspaceResponseExpensesItemOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
+  "vatAmount": zod.number().int().min(getWorkspaceResponseExpensesItemOneVatAmountMin).max(getWorkspaceResponseExpensesItemOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)'),
+  "service": zod.string().max(getWorkspaceResponseExpensesItemOneServiceMax).optional().describe('Activité / service auquel la dépense est rattachée (comptabilité par activités). Optionnel : absent = dépense non affectée, sans imputation inventée.')
 }).and(zod.object({
   "id": zod.string(),
   "createdAt": zod.string()
@@ -204,10 +214,10 @@ export const GetWorkspaceResponse = zod.object({
   "vatRate": zod.number().min(getWorkspaceResponseSettingsVatRateMin).max(getWorkspaceResponseSettingsVatRateMax).default(getWorkspaceResponseSettingsVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
   "logo": zod.string().max(getWorkspaceResponseSettingsLogoMax).optional().describe('Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo.'),
   "services": zod.array(zod.object({
-  "id": zod.string(),
-  "name": zod.string().min(1),
-  "price": zod.number().int().min(getWorkspaceResponseSettingsServicesItemPriceMin)
-})),
+  "id": zod.string().min(1).max(getWorkspaceResponseSettingsServicesItemIdMax).describe('Identifiant stable du service, conservé lors d\'un renommage'),
+  "name": zod.string().min(1).max(getWorkspaceResponseSettingsServicesItemNameMax).describe('Nom du service / de l\'activité, défini par la clinique (ex. Radiologie, Maternité)'),
+  "price": zod.number().int().min(getWorkspaceResponseSettingsServicesItemPriceMin).max(getWorkspaceResponseSettingsServicesItemPriceMax).describe('Tarif de référence hors taxes en FCFA')
+})).min(1).max(getWorkspaceResponseSettingsServicesMax).describe('Services / activités définis par la clinique (ajout, renommage, retrait d\'un service inutilisé). Les consultations, factures et dépenses rattachées portent le nom du service ; les rapports ventilent par activité.'),
   "practitioners": zod.array(zod.string()),
   "expenseCategories": zod.array(zod.object({
   "id": zod.string().min(1).max(getWorkspaceResponseSettingsExpenseCategoriesItemIdMax).describe('Identifiant stable de la catégorie, conservé lors d\'un renommage'),
@@ -589,6 +599,7 @@ export const UpdateVisitResponse = zod.object({
 
 
 
+export const createInvoiceBodyServiceMax = 100;
 
 export const createInvoiceBodyLinesItemLabelMax = 200;
 
@@ -604,7 +615,7 @@ export const createInvoiceBodyLinesMax = 100;
 export const CreateInvoiceBody = zod.object({
   "patientId": zod.string().min(1),
   "visitId": zod.string().optional(),
-  "service": zod.string().min(1),
+  "service": zod.string().min(1).max(createInvoiceBodyServiceMax).describe('Service / activité défini par la clinique dans ses paramètres (ex. Radiologie)'),
   "lines": zod.array(zod.object({
   "label": zod.string().min(1).max(createInvoiceBodyLinesItemLabelMax),
   "quantity": zod.number().int().min(1).max(createInvoiceBodyLinesItemQuantityMax),
@@ -613,6 +624,7 @@ export const CreateInvoiceBody = zod.object({
 })
 
 
+export const createInvoiceResponseOneServiceMax = 100;
 
 export const createInvoiceResponseOneLinesItemLabelMax = 200;
 
@@ -628,7 +640,7 @@ export const createInvoiceResponseOneLinesMax = 100;
 export const CreateInvoiceResponse = zod.object({
   "patientId": zod.string().min(1),
   "visitId": zod.string().optional(),
-  "service": zod.string().min(1),
+  "service": zod.string().min(1).max(createInvoiceResponseOneServiceMax).describe('Service / activité défini par la clinique dans ses paramètres (ex. Radiologie)'),
   "lines": zod.array(zod.object({
   "label": zod.string().min(1).max(createInvoiceResponseOneLinesItemLabelMax),
   "quantity": zod.number().int().min(1).max(createInvoiceResponseOneLinesItemQuantityMax),
@@ -698,6 +710,8 @@ export const createExpenseBodyAmountMax = 100000000;
 export const createExpenseBodyVatAmountMin = 0;
 export const createExpenseBodyVatAmountMax = 100000000;
 
+export const createExpenseBodyServiceMax = 100;
+
 
 
 export const CreateExpenseBody = zod.object({
@@ -706,7 +720,8 @@ export const CreateExpenseBody = zod.object({
   "category": zod.string().min(1).max(createExpenseBodyCategoryMax).describe('Identifiant d\'une catégorie de dépenses configurée par la clinique dans ses paramètres'),
   "amount": zod.number().int().min(1).max(createExpenseBodyAmountMax),
   "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
-  "vatAmount": zod.number().int().min(createExpenseBodyVatAmountMin).max(createExpenseBodyVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
+  "vatAmount": zod.number().int().min(createExpenseBodyVatAmountMin).max(createExpenseBodyVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)'),
+  "service": zod.string().max(createExpenseBodyServiceMax).optional().describe('Activité / service auquel la dépense est rattachée (comptabilité par activités). Optionnel : absent = dépense non affectée, sans imputation inventée.')
 })
 
 export const createExpenseResponseOneLabelMax = 300;
@@ -720,6 +735,8 @@ export const createExpenseResponseOneAmountMax = 100000000;
 export const createExpenseResponseOneVatAmountMin = 0;
 export const createExpenseResponseOneVatAmountMax = 100000000;
 
+export const createExpenseResponseOneServiceMax = 100;
+
 
 
 export const CreateExpenseResponse = zod.object({
@@ -728,7 +745,8 @@ export const CreateExpenseResponse = zod.object({
   "category": zod.string().min(1).max(createExpenseResponseOneCategoryMax).describe('Identifiant d\'une catégorie de dépenses configurée par la clinique dans ses paramètres'),
   "amount": zod.number().int().min(1).max(createExpenseResponseOneAmountMax),
   "method": zod.enum(['cash', 'tmoney', 'flooz', 'bank']),
-  "vatAmount": zod.number().int().min(createExpenseResponseOneVatAmountMin).max(createExpenseResponseOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)')
+  "vatAmount": zod.number().int().min(createExpenseResponseOneVatAmountMin).max(createExpenseResponseOneVatAmountMax).optional().describe('Dont TVA déductible incluse dans le montant (0 par défaut)'),
+  "service": zod.string().max(createExpenseResponseOneServiceMax).optional().describe('Activité / service auquel la dépense est rattachée (comptabilité par activités). Optionnel : absent = dépense non affectée, sans imputation inventée.')
 }).and(zod.object({
   "id": zod.string(),
   "createdAt": zod.string()
@@ -751,8 +769,14 @@ export const updateSettingsBodyVatRateMax = 100;
 
 export const updateSettingsBodyLogoMax = 300000;
 
+export const updateSettingsBodyServicesItemIdMax = 100;
+
+export const updateSettingsBodyServicesItemNameMax = 100;
 
 export const updateSettingsBodyServicesItemPriceMin = 0;
+export const updateSettingsBodyServicesItemPriceMax = 100000000;
+
+export const updateSettingsBodyServicesMax = 100;
 
 export const updateSettingsBodyExpenseCategoriesItemIdMax = 100;
 
@@ -771,10 +795,10 @@ export const UpdateSettingsBody = zod.object({
   "vatRate": zod.number().min(updateSettingsBodyVatRateMin).max(updateSettingsBodyVatRateMax).default(updateSettingsBodyVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
   "logo": zod.string().max(updateSettingsBodyLogoMax).optional().describe('Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo.'),
   "services": zod.array(zod.object({
-  "id": zod.string(),
-  "name": zod.string().min(1),
-  "price": zod.number().int().min(updateSettingsBodyServicesItemPriceMin)
-})),
+  "id": zod.string().min(1).max(updateSettingsBodyServicesItemIdMax).describe('Identifiant stable du service, conservé lors d\'un renommage'),
+  "name": zod.string().min(1).max(updateSettingsBodyServicesItemNameMax).describe('Nom du service / de l\'activité, défini par la clinique (ex. Radiologie, Maternité)'),
+  "price": zod.number().int().min(updateSettingsBodyServicesItemPriceMin).max(updateSettingsBodyServicesItemPriceMax).describe('Tarif de référence hors taxes en FCFA')
+})).min(1).max(updateSettingsBodyServicesMax).describe('Services / activités définis par la clinique (ajout, renommage, retrait d\'un service inutilisé). Les consultations, factures et dépenses rattachées portent le nom du service ; les rapports ventilent par activité.'),
   "practitioners": zod.array(zod.string()),
   "expenseCategories": zod.array(zod.object({
   "id": zod.string().min(1).max(updateSettingsBodyExpenseCategoriesItemIdMax).describe('Identifiant stable de la catégorie, conservé lors d\'un renommage'),
@@ -798,8 +822,14 @@ export const updateSettingsResponseVatRateMax = 100;
 
 export const updateSettingsResponseLogoMax = 300000;
 
+export const updateSettingsResponseServicesItemIdMax = 100;
+
+export const updateSettingsResponseServicesItemNameMax = 100;
 
 export const updateSettingsResponseServicesItemPriceMin = 0;
+export const updateSettingsResponseServicesItemPriceMax = 100000000;
+
+export const updateSettingsResponseServicesMax = 100;
 
 export const updateSettingsResponseExpenseCategoriesItemIdMax = 100;
 
@@ -818,10 +848,10 @@ export const UpdateSettingsResponse = zod.object({
   "vatRate": zod.number().min(updateSettingsResponseVatRateMin).max(updateSettingsResponseVatRateMax).default(updateSettingsResponseVatRateDefault).describe('Taux de TVA de la clinique, en % : 0, 18 ou taux personnalisé. Défaut 18. Appliqué automatiquement à chaque nouvelle facture.'),
   "logo": zod.string().max(updateSettingsResponseLogoMax).optional().describe('Logo de la clinique (image PNG ou JPEG en data URL base64, redimensionnée côté navigateur). Configurable à la création de la clinique et dans les paramètres ; repris sur les rapports PDF et les documents imprimés. Absent ou vide = pas de logo.'),
   "services": zod.array(zod.object({
-  "id": zod.string(),
-  "name": zod.string().min(1),
-  "price": zod.number().int().min(updateSettingsResponseServicesItemPriceMin)
-})),
+  "id": zod.string().min(1).max(updateSettingsResponseServicesItemIdMax).describe('Identifiant stable du service, conservé lors d\'un renommage'),
+  "name": zod.string().min(1).max(updateSettingsResponseServicesItemNameMax).describe('Nom du service / de l\'activité, défini par la clinique (ex. Radiologie, Maternité)'),
+  "price": zod.number().int().min(updateSettingsResponseServicesItemPriceMin).max(updateSettingsResponseServicesItemPriceMax).describe('Tarif de référence hors taxes en FCFA')
+})).min(1).max(updateSettingsResponseServicesMax).describe('Services / activités définis par la clinique (ajout, renommage, retrait d\'un service inutilisé). Les consultations, factures et dépenses rattachées portent le nom du service ; les rapports ventilent par activité.'),
   "practitioners": zod.array(zod.string()),
   "expenseCategories": zod.array(zod.object({
   "id": zod.string().min(1).max(updateSettingsResponseExpenseCategoriesItemIdMax).describe('Identifiant stable de la catégorie, conservé lors d\'un renommage'),
@@ -963,6 +993,7 @@ export const exportPatientResponseVisitsItemOneBloodPressureMax = 30;
 export const exportPatientResponseVisitsItemOneWeightMax = 20;
 
 
+export const exportPatientResponseInvoicesItemOneServiceMax = 100;
 
 export const exportPatientResponseInvoicesItemOneLinesItemLabelMax = 200;
 
@@ -1018,7 +1049,7 @@ export const ExportPatientResponse = zod.object({
   "invoices": zod.array(zod.object({
   "patientId": zod.string().min(1),
   "visitId": zod.string().optional(),
-  "service": zod.string().min(1),
+  "service": zod.string().min(1).max(exportPatientResponseInvoicesItemOneServiceMax).describe('Service / activité défini par la clinique dans ses paramètres (ex. Radiologie)'),
   "lines": zod.array(zod.object({
   "label": zod.string().min(1).max(exportPatientResponseInvoicesItemOneLinesItemLabelMax),
   "quantity": zod.number().int().min(1).max(exportPatientResponseInvoicesItemOneLinesItemQuantityMax),

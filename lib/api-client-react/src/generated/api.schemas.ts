@@ -124,7 +124,11 @@ export interface InvoiceInput {
   /** @minLength 1 */
   patientId: string;
   visitId?: string;
-  /** @minLength 1 */
+  /**
+     * Service / activité défini par la clinique dans ses paramètres (ex. Radiologie)
+     * @minLength 1
+     * @maxLength 100
+     */
   service: string;
   /**
      * @minItems 1
@@ -229,6 +233,11 @@ export interface ExpenseInput {
      * @maximum 100000000
      */
   vatAmount?: number;
+  /**
+     * Activité / service auquel la dépense est rattachée (comptabilité par activités). Optionnel : absent = dépense non affectée, sans imputation inventée.
+     * @maxLength 100
+     */
+  service?: string;
 }
 
 export type Expense = ExpenseInput & {
@@ -237,10 +246,23 @@ export type Expense = ExpenseInput & {
 };
 
 export interface Service {
+  /**
+     * Identifiant stable du service, conservé lors d'un renommage
+     * @minLength 1
+     * @maxLength 100
+     */
   id: string;
-  /** @minLength 1 */
+  /**
+     * Nom du service / de l'activité, défini par la clinique (ex. Radiologie, Maternité)
+     * @minLength 1
+     * @maxLength 100
+     */
   name: string;
-  /** @minimum 0 */
+  /**
+     * Tarif de référence hors taxes en FCFA
+     * @minimum 0
+     * @maximum 100000000
+     */
   price: number;
 }
 
@@ -284,6 +306,11 @@ export interface Settings {
      * @maxLength 300000
      */
   logo?: string;
+  /**
+     * Services / activités définis par la clinique (ajout, renommage, retrait d'un service inutilisé). Les consultations, factures et dépenses rattachées portent le nom du service ; les rapports ventilent par activité.
+     * @minItems 1
+     * @maxItems 100
+     */
   services: Service[];
   practitioners: string[];
   /**

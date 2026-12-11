@@ -55,8 +55,12 @@ export default function Parametres() {
     if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100) return setErr("Taux de TVA invalide : choisissez 0 %, 18 % ou un taux personnalisé entre 0 et 100 %.");
     const services: Service[] = [];
     for (const s of svcs) {
-      if (!s.name.trim()) return setErr("Chaque prestation doit avoir un nom.");
+      if (!s.name.trim()) return setErr("Chaque service doit avoir un nom.");
       services.push({ id: s.id, name: s.name.trim(), price: Math.max(0, intOnly(s.price)) });
+    }
+    if (services.length === 0) return setErr("Gardez au moins un service.");
+    if (new Set(services.map((x) => x.name.toLocaleLowerCase("fr-FR"))).size !== services.length) {
+      return setErr("Deux services ne peuvent pas porter le même nom.");
     }
     const expenseCategories = cats.map((c) => ({ id: c.id, name: c.name.trim() }));
     if (expenseCategories.length === 0 || expenseCategories.some((c) => !c.name)) {
@@ -196,21 +200,33 @@ export default function Parametres() {
         </section>
 
         <section className="panel p-5 lg:col-span-2 rise">
-          <div className="flex justify-between items-center mb-3">
-            <h3 className="font-semibold">Tarifs des prestations</h3>
-            <Button size="sm" variant="outline" onClick={() => setSvcs([...svcs, { id: crypto.randomUUID(), name: "", price: "0" }])} data-testid="button-add-service"><Plus className="size-4 mr-1" /> Prestation</Button>
+          <div className="flex justify-between items-center mb-1">
+            <h3 className="font-semibold">Services et tarifs des prestations</h3>
+            <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setSvcs([...svcs, { id: crypto.randomUUID(), name: "", price: "0" }])} data-testid="button-add-service"><Plus className="size-4 mr-1" /> Service</Button>
           </div>
-          <div className="grid grid-cols-[1fr_160px_40px] gap-2 label-s px-1 mb-1"><span>Prestation</span><span className="text-right">Prix FCFA</span><span /></div>
+          <p className="text-sm text-muted-foreground mb-3">Définissez les services que votre clinique offre (radiologie, laboratoire, maternité, chirurgie…). Chaque consultation et chaque facture est rattachée à un service, et les rapports ventilent les recettes par activité ; une dépense peut aussi être rattachée à un service pour obtenir son résultat direct. Renommer un service met à jour son nom dans l'historique et les rapports ; un service déjà utilisé ne peut pas être retiré.</p>
+          <div className="grid grid-cols-[1fr_160px_auto_40px] gap-2 label-s px-1 mb-1"><span>Service / activité</span><span className="text-right">Prix FCFA</span><span /><span /></div>
           <ul className="space-y-1.5">
-            {svcs.map((s, i) => (
-              <li key={s.id} className="grid grid-cols-[1fr_160px_40px] gap-2">
-                <input className="field h-9" value={s.name} onChange={(e) => setSvcs(svcs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} data-testid={`input-service-name-${i}`} />
-                <input className="field h-9 num text-right" inputMode="numeric" value={s.price} onChange={(e) => setSvcs(svcs.map((x, j) => (j === i ? { ...x, price: e.target.value.replace(/[^\d]/g, "") } : x)))} data-testid={`input-service-price-${i}`} />
-                <button className="size-9 grid place-items-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => setSvcs(svcs.filter((_, j) => j !== i))} aria-label="Retirer" data-testid={`button-remove-service-${i}`}><Trash2 className="size-4" /></button>
-              </li>
-            ))}
-            {svcs.length === 0 && <li className="text-sm text-muted-foreground">Aucune prestation tarifée.</li>}
+            {svcs.map((s, i) => {
+              const used = ws.visits.filter((v) => v.service === s.name).length
+                + ws.invoices.filter((inv) => inv.service === s.name).length
+                + ws.expenses.filter((e) => e.service === s.name).length;
+              const locked = used > 0 || svcs.length <= 1;
+              return (
+                <li key={s.id} className="grid grid-cols-[1fr_160px_auto_40px] gap-2 items-center">
+                  <input className="field h-9" value={s.name} maxLength={100} disabled={!canWrite} placeholder="Ex. Radiologie" onChange={(e) => setSvcs(svcs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} data-testid={`input-service-name-${i}`} />
+                  <input className="field h-9 num text-right" inputMode="numeric" value={s.price} disabled={!canWrite} onChange={(e) => setSvcs(svcs.map((x, j) => (j === i ? { ...x, price: e.target.value.replace(/[^\d]/g, "") } : x)))} data-testid={`input-service-price-${i}`} />
+                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">{used > 0 ? `${used} utilisation${used > 1 ? "s" : ""}` : "inutilisé"}</span>
+                  <button className="size-9 grid place-items-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+                    disabled={!canWrite || locked}
+                    title={used > 0 ? "Service déjà utilisé : renommez-le plutôt que de le retirer" : svcs.length <= 1 ? "Gardez au moins un service" : "Retirer"}
+                    onClick={() => setSvcs(svcs.filter((_, j) => j !== i))} aria-label="Retirer" data-testid={`button-remove-service-${i}`}><Trash2 className="size-4" /></button>
+                </li>
+              );
+            })}
+            {svcs.length === 0 && <li className="text-sm text-muted-foreground">Aucun service. Ajoutez les services offerts par votre clinique.</li>}
           </ul>
+          <p className="text-[11px] text-muted-foreground mt-3">Pensez à cliquer « Enregistrer » pour appliquer les changements.</p>
         </section>
       </div>
     </div>

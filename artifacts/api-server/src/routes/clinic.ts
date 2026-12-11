@@ -13,7 +13,7 @@ import {
   ExportPatientParams, ExportPatientResponse, DeletePatientParams, DeletePatientResponse,
   canRole, isClinicRole, ROLE_LABELS, type ClinicModule, type ClinicRole,
 } from "@workspace/api-zod";
-import { initialData, dashboard, DEMO_OWNER, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, expenseCategoriesOf, normalizeExpenseCategories, removedUsedExpenseCategories, type ClinicData } from "../lib/clinic-data";
+import { initialData, dashboard, DEMO_OWNER, id, now, today, cashBalance, auditLog, actorLabelFor, ensureClinicShape, expenseCategoriesOf, normalizeExpenseCategories, removedUsedExpenseCategories, normalizeServices, removedUsedServices, applyServiceRenames, isConfiguredService, type ClinicData } from "../lib/clinic-data";
 import { computeInvoiceTotals, normalizeVatRate } from "../lib/vat";
 import { PLATFORM_OWNER, clinicPlan, effectiveSubscriptionStatus, trialStatusFor, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
@@ -256,10 +256,16 @@ function normalizeConsent(input: ReturnType<typeof CreatePatientBody.parse>) {
   };
 }
 
-function validateVisit(data: ClinicData, input: ReturnType<typeof CreateVisitBody.parse>) {
+function validateVisit(data: ClinicData, input: ReturnType<typeof CreateVisitBody.parse>, legacyService?: string) {
   requirePatient(data, input.patientId);
   if (!Number.isFinite(Date.parse(input.scheduledAt))) fail("La date de consultation est invalide.");
   if (!input.service.trim() || !input.practitioner.trim()) fail("Sélectionnez un service et un praticien.");
+  // Comptabilité par activités : le service doit être défini par la
+  // clinique (Paramètres → Services). L'ancien nom d'une consultation
+  // existante reste accepté lors d'une modification.
+  if (!isConfiguredService(data, input.service) && input.service.trim() !== (legacyService ?? "").trim()) {
+    fail("Choisissez un service défini dans les paramètres de la clinique, ou ajoutez-le d'abord (ex. Radiologie).");
+  }
 }
 
 router.get("/workspace", async (req, res): Promise<void> => {
@@ -442,7 +448,7 @@ router.delete("/members/:userId", async (req, res): Promise<void> => {
 
 mutation("post", "/visits", CreateVisitBody, CreateVisitResponse, (data, input, req) => {
   validateVisit(data, input);
-  const visit = { ...input, scheduledAt: new Date(input.scheduledAt).toISOString(), id: id(), createdAt: now() };
+  const visit = { ...input, service: input.service.trim(), scheduledAt: new Date(input.scheduledAt).toISOString(), id: id(), createdAt: now() };
   data.visits.unshift(visit);
   activity(data, "visit", `Consultation enregistrée — ${visit.service}`);
   audit(data, req, "visit.create", "visit", visit.id, `Consultation enregistrée — ${visit.service}`);
@@ -451,24 +457,27 @@ mutation("post", "/visits", CreateVisitBody, CreateVisitResponse, (data, input, 
 mutation("put", "/visits/:id", UpdateVisitBody, CreateVisitResponse, (data, input, req) => {
   const params = UpdateVisitParams.safeParse(req.params);
   if (!params.success) fail("Identifiant invalide.");
-  validateVisit(data, input);
   const visit = data.visits.find(v => v.id === params.data.id);
   if (!visit) fail("Consultation introuvable.", 404);
+  validateVisit(data, input, visit.service);
   if (input.patientId !== visit.patientId) fail("Le patient d’une consultation ne peut pas être modifié.");
-  Object.assign(visit, input, { scheduledAt: new Date(input.scheduledAt).toISOString() });
+  Object.assign(visit, input, { service: input.service.trim(), scheduledAt: new Date(input.scheduledAt).toISOString() });
   activity(data, "visit", `Consultation mise à jour — ${visit.service}`);
   audit(data, req, "visit.update", "visit", visit.id, `Consultation mise à jour — ${visit.service}`);
   return visit;
 }, 200, { perm: { module: "consultations", write: true } });
 mutation("post", "/invoices", CreateInvoiceBody, CreateInvoiceResponse, (data, input, req) => {
   requirePatient(data, input.patientId);
+  if (!isConfiguredService(data, input.service)) {
+    fail("Choisissez un service défini dans les paramètres de la clinique, ou ajoutez-le d'abord (ex. Radiologie).");
+  }
   if (input.visitId && !data.visits.some(v => v.id === input.visitId && v.patientId === input.patientId)) fail("La consultation ne correspond pas au patient.");
   // TVA (décision Cap, 21 nov. 2026) : les lignes sont hors taxes, le taux de
   // la clinique s'applique automatiquement — total TTC = HT + TVA.
   const { subtotal, vatRate, vatAmount, total } = computeInvoiceTotals(input.lines, data.settings.vatRate);
   if (!Number.isSafeInteger(total) || total <= 0 || total > 100000000) fail("Le total doit être compris entre 1 et 100 000 000 FCFA.");
   const invoice = {
-    ...input, id: id(), number: `FAC-${new Date().getUTCFullYear()}-${String(data.invoices.length + 1).padStart(4, "0")}`,
+    ...input, service: input.service.trim(), id: id(), number: `FAC-${new Date().getUTCFullYear()}-${String(data.invoices.length + 1).padStart(4, "0")}`,
     subtotal, vatRate, vatAmount, total, paid: 0, status: "unpaid" as const, createdAt: now(),
   };
   data.invoices.unshift(invoice);
@@ -510,15 +519,32 @@ mutation("post", "/expenses", CreateExpenseBody, CreateExpenseResponse, (data, i
   // il ne peut pas dépasser le montant total de la dépense.
   const vatAmount = typeof input.vatAmount === "number" ? Math.round(input.vatAmount) : 0;
   if (vatAmount < 0 || vatAmount > input.amount) fail("La TVA déductible ne peut pas dépasser le montant de la dépense.");
-  const expense = { ...input, category, vatAmount, id: id(), createdAt: now() };
+  // Activité rattachée (optionnelle) : doit être un service défini par la
+  // clinique. Absente = dépense non affectée, sans imputation inventée.
+  const service = (input.service ?? "").trim();
+  if (service && !isConfiguredService(data, service)) {
+    fail("Choisissez une activité définie dans les paramètres de la clinique, ou laissez la dépense non affectée.");
+  }
+  const expense = { ...input, category, vatAmount, ...(service ? { service } : {}), id: id(), createdAt: now() };
+  if (!service) delete (expense as { service?: string }).service;
   data.expenses.unshift(expense);
   activity(data, "expense", `Dépense enregistrée — ${expense.label}`);
   audit(data, req, "expense.create", "expense", expense.id, `Dépense enregistrée — ${expense.label}`);
   return expense;
 }, 201, { perm: { module: "caisse", write: true } });
 mutation("put", "/settings", UpdateSettingsBody, UpdateSettingsResponse, (data, input, req) => {
-  if (!input.clinicName.trim() || input.services.some(s => !s.name.trim() || !Number.isSafeInteger(s.price))) fail("Vérifiez le nom de l’établissement et les tarifs.");
-  if (new Set(input.services.map(s => s.id)).size !== input.services.length) fail("Les identifiants de services doivent être uniques.");
+  if (!input.clinicName.trim()) fail("Vérifiez le nom de l’établissement.");
+  // Services / activités définis par la clinique (Cap, 11 déc. 2026) :
+  // ajout libre (Radiologie, Maternité…), renommage propagé à
+  // l'historique, retrait d'un service déjà utilisé refusé.
+  const services = normalizeServices(input.services);
+  if (!services) {
+    fail("Vérifiez les services : au moins un service, noms non vides et sans doublon, tarifs entiers positifs.");
+  }
+  const removedUsedSvc = removedUsedServices(data, services);
+  if (removedUsedSvc.length > 0) {
+    fail(`Impossible de retirer ${removedUsedSvc.map((sv) => `« ${sv.name} »`).join(", ")} : des consultations, factures ou dépenses utilisent déjà ce service. Renommez-le si besoin, l'historique reste ainsi lisible.`);
+  }
   // Catégories de dépenses définies par la clinique (Cap, 11 déc. 2026).
   // Absentes = anciennes versions du formulaire : on conserve l'existant.
   // Protection de l'historique : retirer une catégorie déjà utilisée par
@@ -542,7 +568,8 @@ mutation("put", "/settings", UpdateSettingsBody, UpdateSettingsResponse, (data, 
   }
   // TVA (décision Cap, 21 nov. 2026) : taux de la clinique, 0–100 %, défaut 18 %.
   // Le schéma zod applique déjà min/max et le défaut ; on normalise par sécurité.
-  data.settings = { ...input, expenseCategories, logo: logo || undefined, vatRate: normalizeVatRate(input.vatRate ?? data.settings.vatRate) };
+  applyServiceRenames(data, services);
+  data.settings = { ...input, services, expenseCategories, logo: logo || undefined, vatRate: normalizeVatRate(input.vatRate ?? data.settings.vatRate) };
   activity(data, "settings", "Paramètres de l’établissement mis à jour");
   audit(data, req, "settings.update", "settings", "clinic", "Paramètres de l’établissement mis à jour");
   return data.settings;

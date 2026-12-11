@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GetWorkspaceResponse, ROLE_LABELS, type AuditLogEntry, type ClinicRole, type ExpenseCategory } from "@workspace/api-zod";
+import { GetWorkspaceResponse, ROLE_LABELS, type AuditLogEntry, type ClinicRole, type ExpenseCategory, type Service } from "@workspace/api-zod";
 import { computeInvoiceTotals, DEFAULT_VAT_RATE, normalizeVatRate } from "./vat";
 
 /**
@@ -112,6 +112,101 @@ export function removedUsedExpenseCategories(
     (category) => usedIds.has(category.id) && !keptIds.has(category.id),
   );
 }
+
+/**
+ * Services / activités définis par la clinique (Cap, 11 déc. 2026) :
+ * point de départ seulement. Chaque clinique ajoute les siens dans ses
+ * paramètres (Radiologie, Maternité, Chirurgie…), les renomme et retire
+ * ceux inutilisés. Les consultations, factures et dépenses rattachées
+ * portent le nom du service ; un renommage est propagé à l'historique
+ * pour que la ventilation par activité reste cohérente.
+ */
+export const DEFAULT_SERVICES: Service[] = [
+  { id: "general", name: "Médecine générale", price: 5000 },
+  { id: "pediatric", name: "Pédiatrie", price: 7500 },
+  { id: "gyneco", name: "Gynécologie", price: 10000 },
+  { id: "lab", name: "Laboratoire", price: 3500 },
+  { id: "imaging", name: "Radiologie", price: 15000 },
+  { id: "nursing", name: "Soins infirmiers", price: 2500 },
+];
+
+const serviceNameKey = (name: string) => name.trim().toLocaleLowerCase("fr-FR");
+
+/** Normalise une liste de services reçue ; null si invalide. */
+export function normalizeServices(input: unknown): Service[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > 100) return null;
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const services: Service[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") return null;
+    const { id: rawId, name: rawName, price } = raw as { id?: unknown; name?: unknown; price?: unknown };
+    if (typeof rawId !== "string" || typeof rawName !== "string") return null;
+    const serviceId = rawId.trim();
+    const name = rawName.trim();
+    if (!serviceId || serviceId.length > 100 || !name || name.length > 100) return null;
+    if (typeof price !== "number" || !Number.isSafeInteger(price) || price < 0 || price > 100_000_000) return null;
+    const nameKey = serviceNameKey(name);
+    if (ids.has(serviceId) || names.has(nameKey)) return null;
+    ids.add(serviceId);
+    names.add(nameKey);
+    services.push({ id: serviceId, name, price });
+  }
+  return services;
+}
+
+/** Noms de services utilisés par l'historique (consultations, factures, dépenses rattachées). */
+export function usedServiceNames(data: ClinicData): Set<string> {
+  const used = new Set<string>();
+  for (const visit of data.visits) if (visit.service?.trim()) used.add(visit.service.trim());
+  for (const invoice of data.invoices) if (invoice.service?.trim()) used.add(invoice.service.trim());
+  for (const expense of data.expenses) if (expense.service?.trim()) used.add(expense.service.trim());
+  return used;
+}
+
+/**
+ * Services utilisés que la nouvelle liste retirerait (nom absent de la
+ * nouvelle liste). Leur retrait est refusé côté serveur ; le renommage
+ * (même identifiant) reste possible et est propagé à l'historique.
+ */
+export function removedUsedServices(data: ClinicData, nextServices: Service[]): Service[] {
+  const nextNames = new Set(nextServices.map((service) => serviceNameKey(service.name)));
+  const used = usedServiceNames(data);
+  return (data.settings.services ?? []).filter(
+    (service) => used.has(service.name.trim()) && !nextNames.has(serviceNameKey(service.name)),
+  );
+}
+
+/** Propage les renommages (même identifiant, nouveau nom) à l'historique. */
+export function applyServiceRenames(data: ClinicData, nextServices: Service[]): number {
+  const renames = new Map<string, string>();
+  for (const next of nextServices) {
+    const previous = (data.settings.services ?? []).find((service) => service.id === next.id);
+    if (previous && previous.name.trim() !== next.name.trim()) renames.set(previous.name.trim(), next.name.trim());
+  }
+  if (renames.size === 0) return 0;
+  let changed = 0;
+  for (const visit of data.visits) {
+    const renamed = renames.get(visit.service?.trim() ?? "");
+    if (renamed) { visit.service = renamed; changed++; }
+  }
+  for (const invoice of data.invoices) {
+    const renamed = renames.get(invoice.service?.trim() ?? "");
+    if (renamed) { invoice.service = renamed; changed++; }
+  }
+  for (const expense of data.expenses) {
+    const renamed = expense.service ? renames.get(expense.service.trim()) : undefined;
+    if (renamed) { expense.service = renamed; changed++; }
+  }
+  return changed;
+}
+
+/** Le nom correspond-il à un service défini par la clinique ? */
+export function isConfiguredService(data: ClinicData, name: string): boolean {
+  const key = serviceNameKey(name);
+  return (data.settings.services ?? []).some((service) => serviceNameKey(service.name) === key);
+}
+
 export const now = () => new Date().toISOString();
 export const day = (date: string) => date.slice(0, 10);
 export const today = () => day(now()); // Togo is UTC year round.
@@ -161,6 +256,11 @@ export function ensureClinicShape(data: ClinicData, ownerUserId: string | null) 
   // cliniques créées avant ce réglage reçoivent les 5 catégories par
   // défaut, avec les mêmes identifiants que leurs dépenses existantes.
   data.settings.expenseCategories = expenseCategoriesOf(data);
+  // Services : une ancienne clinique sans service (ou liste vide) reçoit
+  // les services par défaut, pour toujours pouvoir consulter/facturer.
+  if (!Array.isArray(data.settings.services) || data.settings.services.length === 0) {
+    data.settings.services = DEFAULT_SERVICES.map((service) => ({ ...service }));
+  }
   if (!Array.isArray(data.members)) data.members = [];
   if (data.members.length === 0 && ownerUserId) {
     data.members.push({ userId: ownerUserId, name: "", email: "", role: "owner" as ClinicRole });
@@ -184,14 +284,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     // Logo d'exemple dans la démo seulement : une vraie clinique configure
     // le sien à la création ou dans les paramètres.
     ...(isDemo ? { logo: DEMO_LOGO } : {}),
-    services: [
-      { id: "general", name: "Médecine générale", price: 5000 },
-      { id: "pediatric", name: "Pédiatrie", price: 7500 },
-      { id: "gyneco", name: "Gynécologie", price: 10000 },
-      { id: "lab", name: "Laboratoire", price: 3500 },
-      { id: "imaging", name: "Imagerie médicale", price: 15000 },
-      { id: "nursing", name: "Soins infirmiers", price: 2500 },
-    ],
+    services: DEFAULT_SERVICES.map((service) => ({ ...service })),
     practitioners: ["Dr Mensah", "Dr Lawson", "Dr Amégan"],
     expenseCategories: DEFAULT_EXPENSE_CATEGORIES.map((category) => ({ ...category })),
   };
@@ -282,7 +375,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     "Pédiatrie": ["Suivi pédiatrique", "Consultation enfant", "Suivi de croissance"],
     "Gynécologie": ["Consultation gynécologique", "Suivi de grossesse (exemple fictif)"],
     "Laboratoire": ["Analyses de contrôle", "Bilan sanguin (exemple fictif)"],
-    "Imagerie médicale": ["Échographie (exemple fictif)", "Radiographie (exemple fictif)"],
+    "Radiologie": ["Échographie (exemple fictif)", "Radiographie (exemple fictif)"],
     "Soins infirmiers": ["Pansement", "Soins infirmiers"],
   };
   type VisitStatus = ClinicData["visits"][number]["status"];
@@ -414,21 +507,25 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
     day: number; label: string; supplier: string;
     category: "supplies" | "salary" | "utilities" | "equipment" | "other";
     amount: number; method: "cash" | "tmoney" | "flooz" | "bank"; vat: boolean;
+    // Activité rattachée (comptabilité par activités) : seulement les
+    // coûts directs évidents ; salaires et charges générales restent
+    // non affectés, sans imputation inventée.
+    service?: string;
   };
   const expensesForMonth = (m: number): ExpenseSpec[] => {
     const list: ExpenseSpec[] = [
       { day: 5, label: "Électricité", supplier: "Compagnie d'électricité (fictif)", category: "utilities", amount: 10000 + (m % 3) * 2000, method: "bank", vat: false },
       { day: 8, label: "Eau", supplier: "Compagnie des eaux (fictif)", category: "utilities", amount: 5000, method: "bank", vat: false },
-      { day: 12, label: "Consommables médicaux", supplier: "Fournisseur médical (fictif)", category: "supplies", amount: 20000 + (m % 4) * 5000, method: "bank", vat: true },
+      { day: 12, label: "Consommables médicaux", supplier: "Fournisseur médical (fictif)", category: "supplies", amount: 20000 + (m % 4) * 5000, method: "bank", vat: true, service: "Laboratoire" },
       { day: 28, label: "Salaire — secrétaire", supplier: "Clinique (paie)", category: "salary", amount: 35000, method: "bank", vat: false },
       { day: 28, label: "Salaire — agent d'entretien", supplier: "Clinique (paie)", category: "salary", amount: 25000, method: "bank", vat: false },
     ];
     if (m === 2 || m === 8) list.push({ day: 18, label: "Carburant — groupe électrogène", supplier: "Station-service (fictif)", category: "other", amount: 20000, method: "cash", vat: false });
-    if (m === 3 || m === 11) list.push({ day: 15, label: "Maintenance équipement", supplier: "Technicien (fictif)", category: "equipment", amount: 30000, method: "bank", vat: true });
-    if (m === 5) list.push({ day: 20, label: "Achat tensiomètre", supplier: "Fournisseur médical (fictif)", category: "equipment", amount: 45000, method: "bank", vat: true });
+    if (m === 3 || m === 11) list.push({ day: 15, label: "Maintenance équipement", supplier: "Technicien (fictif)", category: "equipment", amount: 30000, method: "bank", vat: true, service: "Radiologie" });
+    if (m === 5) list.push({ day: 20, label: "Achat tensiomètre", supplier: "Fournisseur médical (fictif)", category: "equipment", amount: 45000, method: "bank", vat: true, service: "Médecine générale" });
     if (m === 6) list.push({ day: 10, label: "Papeterie et fournitures de bureau", supplier: "Librairie (fictif)", category: "other", amount: 12000, method: "cash", vat: false });
     if (m === 4 || m === 9 || m === 12) list.push({ day: m === 12 ? 10 : 22, label: "Produits d'entretien", supplier: "Fournisseur (fictif)", category: "supplies", amount: 10000, method: "cash", vat: false });
-    if (m === 10) list.push({ day: 15, label: "Achat stérilisateur", supplier: "Fournisseur médical (fictif)", category: "equipment", amount: 120000, method: "bank", vat: true });
+    if (m === 10) list.push({ day: 15, label: "Achat stérilisateur", supplier: "Fournisseur médical (fictif)", category: "equipment", amount: 120000, method: "bank", vat: true, service: "Soins infirmiers" });
     return list;
   };
   for (let m = 1; m <= 12; m++) {
@@ -436,6 +533,7 @@ export function initialData(isDemo: boolean, ownerUserId?: string | null): Clini
       data.expenses.push({
         id: id(), label: e.label, supplier: e.supplier, category: e.category,
         amount: e.amount, method: e.method,
+        ...(e.service ? { service: e.service } : {}),
         vatAmount: e.vat ? Math.round((e.amount * 18) / 100) : 0,
         createdAt: demoAt(demoDay(m, e.day), "10:00"),
       });

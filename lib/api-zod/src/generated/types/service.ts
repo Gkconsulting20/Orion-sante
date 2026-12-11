@@ -7,9 +7,22 @@
  */
 
 export interface Service {
+  /**
+     * Identifiant stable du service, conservé lors d'un renommage
+     * @minLength 1
+     * @maxLength 100
+     */
   id: string;
-  /** @minLength 1 */
+  /**
+     * Nom du service / de l'activité, défini par la clinique (ex. Radiologie, Maternité)
+     * @minLength 1
+     * @maxLength 100
+     */
   name: string;
-  /** @minimum 0 */
+  /**
+     * Tarif de référence hors taxes en FCFA
+     * @minimum 0
+     * @maximum 100000000
+     */
   price: number;
 }

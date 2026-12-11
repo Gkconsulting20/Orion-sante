@@ -99,6 +99,27 @@ export default function Rapports() {
       byService: group(pays, (p) => invById.get(p.invoiceId)?.service ?? "Autre", (p) => p.amount),
       byBilledService: group(invs, (i) => i.service, (i) => i.total),
       byCategory: group(exps, (e) => categoryLabel(ws.settings, e.category), (e) => e.amount),
+      // Comptabilité par activités (Cap, 11 déc. 2026) : par service
+      // défini par la clinique — facturé, encaissé, dépenses directement
+      // rattachées, résultat direct. Les dépenses non affectées restent
+      // dans « Non affectées » : aucune imputation n'est inventée.
+      byActivity: (() => {
+        const names = new Set<string>([
+          ...ws.settings.services.map((sv) => sv.name),
+          ...invs.map((i) => i.service),
+          ...pays.map((pay) => invById.get(pay.invoiceId)?.service ?? "Autre"),
+          ...exps.map((e) => e.service).filter((x): x is string => !!x),
+        ]);
+        const rows = [...names].map((name) => {
+          const billed = invs.filter((i) => i.service === name).reduce((n, i) => n + i.total, 0);
+          const receipts = pays.filter((pay) => (invById.get(pay.invoiceId)?.service ?? "Autre") === name).reduce((n, pay) => n + pay.amount, 0);
+          const attached = exps.filter((e) => e.service === name).reduce((n, e) => n + e.amount, 0);
+          return { name, billed, receipts, expenses: attached, result: receipts - attached };
+        }).sort((a, b) => b.receipts - a.receipts || b.billed - a.billed);
+        const unallocated = exps.filter((e) => !e.service).reduce((n, e) => n + e.amount, 0);
+        if (unallocated > 0) rows.push({ name: "Non affectées", billed: 0, receipts: 0, expenses: unallocated, result: -unallocated });
+        return rows;
+      })(),
     };
   }, [ws, from, to]);
 
@@ -145,6 +166,14 @@ export default function Rapports() {
       { label: "Reste dû global (toutes factures)", value: fcfa(outstanding) },
     ],
     tables: [
+      {
+        title: "Résultat par activité",
+        head: ["Activité", "Facturé", "Encaissé", "Dépenses rattachées", "Résultat direct"],
+        align: ["l", "r", "r", "r", "r"],
+        widths: [2.2, 1.2, 1.2, 1.5, 1.4],
+        rows: r.byActivity.map((a) => [a.name, fcfa(a.billed), fcfa(a.receipts), fcfa(a.expenses), fcfa(a.result)]),
+        foot: ["Total", fcfa(r.byActivity.reduce((n, a) => n + a.billed, 0)), fcfa(r.byActivity.reduce((n, a) => n + a.receipts, 0)), fcfa(r.byActivity.reduce((n, a) => n + a.expenses, 0)), fcfa(r.byActivity.reduce((n, a) => n + a.result, 0))],
+      },
       breakdown("Encaissements par prestation", r.byService),
       breakdown("Facturé par prestation", r.byBilledService),
       breakdown("Encaissements par mode", r.byMethod),
@@ -172,11 +201,11 @@ export default function Rapports() {
     landscape: true,
     title: "Dépenses",
     tables: [{
-      head: ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant", "Dont TVA"],
-      align: ["l", "l", "l", "l", "l", "r", "r"],
-      widths: [1.1, 1.9, 1.7, 1.2, 1, 1.2, 1.1],
-      rows: r.exps.map((e) => [fDate(e.createdAt), e.label, e.supplier, categoryLabel(ws.settings, e.category), METHOD[e.method], fcfa(e.amount), fcfa(expenseVatAmount(e))]),
-      foot: ["", "", "", "", "Total dépenses", fcfa(r.expenses), fcfa(r.vatDeductible)],
+      head: ["Date", "Libellé", "Fournisseur", "Catégorie", "Activité", "Mode", "Montant", "Dont TVA"],
+      align: ["l", "l", "l", "l", "l", "l", "r", "r"],
+      widths: [1.1, 1.9, 1.7, 1.2, 1.3, 1, 1.2, 1.1],
+      rows: r.exps.map((e) => [fDate(e.createdAt), e.label, e.supplier, categoryLabel(ws.settings, e.category), e.service ?? "Non affectée", METHOD[e.method], fcfa(e.amount), fcfa(expenseVatAmount(e))]),
+      foot: ["", "", "", "", "", "Total dépenses", fcfa(r.expenses), fcfa(r.vatDeductible)],
     }],
     note: notePdf,
   }));
@@ -208,9 +237,10 @@ export default function Rapports() {
         actions={
           <>
             <Button onClick={synthesisPdf} data-testid="button-export-synthesis-pdf"><FileText className="size-4 mr-1.5" /> Rapport PDF</Button>
+            <Button variant="outline" onClick={() => csv(`activites_${tag}.csv`, ["Activité", "Facturé FCFA", "Encaissé FCFA", "Dépenses rattachées FCFA", "Résultat direct FCFA"], r.byActivity.map((a) => [a.name, a.billed, a.receipts, a.expenses, a.result]))} data-testid="button-export-activities"><Download className="size-4 mr-1.5" /> Activités</Button>
             <Button variant="outline" onClick={() => csv(`encaissements_${tag}.csv`, ["Date", "Reçu", "Patient", "Facture", "Prestation", "Mode", "Référence", "Montant FCFA"], r.pays.map((p) => { const i = ws.invoices.find((x) => x.id === p.invoiceId); return [p.createdAt, p.receiptNumber, pName(p.patientId), i?.number ?? "", i?.service ?? "", METHOD[p.method], p.reference, p.amount]; }))} data-testid="button-export-payments"><Download className="size-4 mr-1.5" /> Encaissements</Button>
             <Button variant="outline" onClick={paymentsPdf} data-testid="button-export-payments-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
-            <Button variant="outline" onClick={() => csv(`depenses_${tag}.csv`, ["Date", "Libellé", "Fournisseur", "Catégorie", "Mode", "Montant FCFA", "Dont TVA FCFA"], r.exps.map((e) => [e.createdAt, e.label, e.supplier, categoryLabel(ws.settings, e.category), METHOD[e.method], e.amount, expenseVatAmount(e)]))} data-testid="button-export-expenses"><Download className="size-4 mr-1.5" /> Dépenses</Button>
+            <Button variant="outline" onClick={() => csv(`depenses_${tag}.csv`, ["Date", "Libellé", "Fournisseur", "Catégorie", "Activité", "Mode", "Montant FCFA", "Dont TVA FCFA"], r.exps.map((e) => [e.createdAt, e.label, e.supplier, categoryLabel(ws.settings, e.category), e.service ?? "Non affectée", METHOD[e.method], e.amount, expenseVatAmount(e)]))} data-testid="button-export-expenses"><Download className="size-4 mr-1.5" /> Dépenses</Button>
             <Button variant="outline" onClick={expensesPdf} data-testid="button-export-expenses-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
             <Button variant="outline" onClick={() => csv(`factures_${tag}.csv`, ["Date", "Facture", "Patient", "Prestation", "Total HT FCFA", "Taux TVA %", "TVA FCFA", "Total TTC FCFA", "Payé FCFA", "Reste FCFA", "Statut"], r.invs.map((i) => { const v = invoiceVat(i); return [i.createdAt, i.number, pName(i.patientId), i.service, v.subtotal, v.vatRate ?? "", v.vatAmount, i.total, i.paid, remaining(i), INVOICE_STATUS[i.status]]; }))} data-testid="button-export-invoices"><Download className="size-4 mr-1.5" /> Factures</Button>
             <Button variant="outline" onClick={invoicesPdf} data-testid="button-export-invoices-pdf"><FileText className="size-4 mr-1.5" /> PDF</Button>
@@ -242,6 +272,36 @@ export default function Rapports() {
         <Stat label="TVA déductible" value={fcfa(r.vatDeductible)} tone="saffron" hint="TVA incluse dans les dépenses de la période" testId="stat-vat-deductible" />
         <Stat label="TVA nette à payer" value={fcfa(r.vatNet)} hint={r.vatNet < 0 ? "Crédit de TVA : la TVA déductible dépasse la TVA collectée sur la période" : "TVA collectée moins TVA déductible"} testId="stat-vat-net" />
       </div>
+
+      <section className="panel p-5 mb-3">
+        <h3 className="font-semibold mb-1">Résultat par activité</h3>
+        <p className="text-xs text-muted-foreground mb-4">Par service défini par votre clinique (Paramètres → Services). Le résultat direct = encaissé moins les dépenses rattachées à l'activité. Les charges générales non affectées ne sont pas réparties : aucune imputation n'est inventée.</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted-foreground border-b">
+                <th className="py-2 pr-3 font-medium">Activité</th>
+                <th className="py-2 px-3 font-medium text-right">Facturé</th>
+                <th className="py-2 px-3 font-medium text-right">Encaissé</th>
+                <th className="py-2 px-3 font-medium text-right">Dépenses rattachées</th>
+                <th className="py-2 pl-3 font-medium text-right">Résultat direct</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.byActivity.map((a) => (
+                <tr key={a.name} className="border-b last:border-0" data-testid={`row-activity-${a.name}`}>
+                  <td className="py-2 pr-3">{a.name}</td>
+                  <td className="py-2 px-3 num text-right">{fcfa(a.billed)}</td>
+                  <td className="py-2 px-3 num text-right">{fcfa(a.receipts)}</td>
+                  <td className="py-2 px-3 num text-right">{fcfa(a.expenses)}</td>
+                  <td className={`py-2 pl-3 num text-right font-medium ${a.result < 0 ? "text-destructive" : ""}`}>{fcfa(a.result)}</td>
+                </tr>
+              ))}
+              {r.byActivity.length === 0 && <tr><td colSpan={5} className="py-4 text-muted-foreground">Aucune donnée sur la période.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <div className="grid md:grid-cols-2 gap-3">
         <section className="panel p-5"><h3 className="font-semibold mb-4">Encaissements par prestation</h3><Bars items={r.byService} /></section>

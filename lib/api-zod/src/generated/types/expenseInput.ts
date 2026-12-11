@@ -33,4 +33,9 @@ export interface ExpenseInput {
      * @maximum 100000000
      */
   vatAmount?: number;
+  /**
+     * Activité / service auquel la dépense est rattachée (comptabilité par activités). Optionnel : absent = dépense non affectée, sans imputation inventée.
+     * @maxLength 100
+     */
+  service?: string;
 }
