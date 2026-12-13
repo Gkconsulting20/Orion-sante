@@ -21,7 +21,7 @@ const NAV = [
 ];
 
 function Mark({ className }: { className?: string }) {
-  return <img src={`${basePath}/logo-mark.png`} alt="ComptaOrion" className={cn("size-9 shrink-0 rounded-xl bg-white object-contain", className)} />;
+  return <img src={`${basePath}/logo-mark.png`} alt="Orion Santé" className={cn("size-9 shrink-0 rounded-xl bg-white object-contain", className)} />;
 }
 
 function UserBlock() {
@@ -102,7 +102,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Mark />
           <div>
             <div className="font-display font-semibold text-[17px] leading-none">Orion Santé</div>
-            <div className="text-[11px] text-sidebar-foreground/55 mt-1">ComptaOrion</div>
+            <div className="text-[11px] text-sidebar-foreground/55 mt-1">ORIONEXA</div>
           </div>
         </div>
         <div className="mx-4 mb-4 rounded-xl bg-sidebar-accent/60 px-3 py-2.5">

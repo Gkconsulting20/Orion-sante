@@ -25,7 +25,7 @@ export function GuideContent() {
         <li><b className="text-foreground">Invitez votre équipe</b> avec les rôles Propriétaire, Médecin, Secrétaire et Comptable ; le journal d'activité trace qui a fait quoi.</li>
       </ol>
       <h3 className="font-semibold text-base pt-2">Liste des fonctionnalités</h3>
-      <p className="text-muted-foreground">Orion Santé est le logiciel de gestion des cliniques d'ORIONEXA, en français, montants en francs CFA (FCFA). Voici ce qu'une clinique peut faire avec :</p>
+      <p className="text-muted-foreground">Orion Santé est le logiciel de gestion des cliniques d'ORIONEXA, en français, montants en francs CFA (FCFA) : gestion quotidienne de la clinique et comptabilité par activités. Ce n'est pas une comptabilité générale SYSCOHADA et il ne produit pas d'états financiers certifiés — les exports CSV et rapports PDF servent de passerelle vers votre comptable externe. Voici ce qu'une clinique peut faire avec :</p>
       <section>
         <h4 className="font-semibold mb-1">Patients</h4>
         <p className="text-muted-foreground">Dossiers patients (identité, téléphone, adresse, antécédents, allergies), fiche complète avec solde dû et historique, recherche, export du dossier (JSON) et suppression avec anonymisation comptable.</p>
@@ -64,7 +64,7 @@ export function GuideContent() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">Essai et abonnements</h4>
-        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients, 1 Go), un seul par clinique, accès bloqué à l'expiration. Plans : Clinique 9 900 FCFA/mois (10 utilisateurs, 1 000 patients, 20 Go), Réseau 29 900 FCFA/mois (30 utilisateurs, 5 000 patients, 100 Go). Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois, et la commission du commercial (10 %) n'est due que quand le client paie. Le paiement en ligne n'est pas encore disponible : les abonnements sont créés manuellement par l'administrateur dans cet espace.</p>
+        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients, 1 Go), un seul par clinique, accès bloqué à l'expiration. Plans : Clinique 9 900 FCFA/mois (10 utilisateurs, 1 000 patients, 20 Go), Réseau 29 900 FCFA/mois (30 utilisateurs, 5 000 patients, 100 Go). Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois. Le paiement en ligne n'est pas encore disponible : contactez ORIONEXA pour activer votre abonnement.</p>
       </section>
     </div>
   );

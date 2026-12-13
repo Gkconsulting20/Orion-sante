@@ -106,14 +106,14 @@ function AuthLayout({ children }: { children: ReactNode }) {
     <div className="min-h-[100dvh] grid lg:grid-cols-[1fr_1.1fr]">
       <div className="hidden lg:flex flex-col justify-between bg-sidebar text-sidebar-foreground star-field p-10">
         <Link href="/" className="flex items-center gap-3">
-          <img src={`${basePath}/logo-mark.png`} alt="ComptaOrion" className="size-10 rounded-xl bg-white object-contain" />
+          <img src={`${basePath}/logo-mark.png`} alt="Orion Santé" className="size-10 rounded-xl bg-white object-contain" />
           <span className="font-display font-semibold text-lg">Orion Santé</span>
         </Link>
         <div>
           <h1 className="text-4xl font-semibold leading-tight max-w-md">Le soin et la facture, sur le même fil.</h1>
           <p className="text-sidebar-foreground/65 mt-3 max-w-md">Chaque compte ouvre sa propre clinique privée, vide et séparée de la démonstration. Dossiers, consultations, factures, reçus et caisse, en FCFA.</p>
         </div>
-        <div className="text-xs text-sidebar-foreground/45">ComptaOrion · Lomé</div>
+        <div className="text-xs text-sidebar-foreground/45">Orion Santé · ORIONEXA · Lomé</div>
       </div>
       <div className="flex flex-col items-center justify-center bg-background px-4 py-10">
         {children}
