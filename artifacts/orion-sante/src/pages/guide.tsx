@@ -14,21 +14,21 @@ export function GuideContent() {
   return (
     <div className="panel p-5 md:p-6 rise space-y-5 text-sm max-w-3xl">
       <h3 className="font-semibold text-base">Guide de démarrage</h3>
-      <p className="text-muted-foreground">La démonstration publique est figée, en lecture seule : elle montre toutes les fonctionnalités avec des données fictives. Pour tester par vous-même, démarrez l'essai gratuit de 30 jours — votre clinique privée, vide et séparée.</p>
+      <p className="text-muted-foreground">La démonstration publique est figée, en lecture seule : elle montre les fonctionnalités de gestion d'une clinique avec des données fictives. Pour tester par vous-même, démarrez l'essai gratuit de 30 jours — votre clinique privée, vide et séparée.</p>
       <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground">
         <li><b className="text-foreground">Créez votre compte</b> avec le bouton « Démarrer l'essai gratuit » (connexion Google ou e-mail et mot de passe).</li>
-        <li><b className="text-foreground">Démarrez l'essai de 30 jours</b> depuis le tableau de bord : nom de la clinique, contact, téléphone — et le logo de votre clinique, configurable dès la création.</li>
+        <li><b className="text-foreground">Démarrez l'essai de 30 jours</b> depuis le tableau de bord : nom de la clinique, contact, téléphone — et, si vous le souhaitez, le logo de votre clinique, configurable dès la création.</li>
         <li><b className="text-foreground">Réglez vos paramètres</b> : adresse, téléphone, e-mail, logo, pied de page des reçus, taux de TVA (0 %, 18 % ou personnalisé), services et tarifs définis par votre clinique (radiologie, laboratoire, maternité…), praticiens et catégories de dépenses définies par votre clinique.</li>
         <li><b className="text-foreground">Créez vos premiers dossiers patients</b> (avec le consentement du patient), puis enregistrez consultations et rendez-vous.</li>
-        <li><b className="text-foreground">Facturez et encaissez</b> : ouvrez la caisse, émettez les factures (HT / TVA / TTC), enregistrez les règlements en espèces ou Mobile Money, imprimez factures et reçus à l'en-tête de votre clinique.</li>
+        <li><b className="text-foreground">Facturez et encaissez</b> : ouvrez la caisse, émettez les factures (HT / TVA / TTC), enregistrez les règlements en espèces, Mobile Money (T-Money, Flooz) ou virement bancaire, imprimez factures et reçus à l'en-tête de votre clinique.</li>
         <li><b className="text-foreground">Suivez vos rapports</b> : encaissements, dépenses, TVA collectée / déductible / nette, exports CSV et rapports PDF au logo de votre clinique.</li>
-        <li><b className="text-foreground">Invitez votre équipe</b> avec les rôles Propriétaire, Médecin, Secrétaire et Comptable ; le journal d'activité trace qui a fait quoi.</li>
+        <li><b className="text-foreground">Ajoutez votre équipe</b> depuis « Utilisateurs et accès », avec les rôles Propriétaire, Médecin, Secrétaire et Comptable ; chaque membre se connecte avec son propre compte (aucune invitation par courriel n'est envoyée) et le journal d'activité trace qui a fait quoi.</li>
       </ol>
       <h3 className="font-semibold text-base pt-2">Liste des fonctionnalités</h3>
       <p className="text-muted-foreground">Orion Santé est le logiciel de gestion des cliniques d'ORIONEXA, en français, montants en francs CFA (FCFA) : gestion quotidienne de la clinique et comptabilité par activités. Ce n'est pas une comptabilité générale SYSCOHADA et il ne produit pas d'états financiers certifiés — les exports CSV et rapports PDF servent de passerelle vers votre comptable externe. Voici ce qu'une clinique peut faire avec :</p>
       <section>
         <h4 className="font-semibold mb-1">Patients</h4>
-        <p className="text-muted-foreground">Dossiers patients (identité, téléphone, adresse, antécédents, allergies), fiche complète avec solde dû et historique, recherche, export du dossier (JSON) et suppression avec anonymisation comptable.</p>
+        <p className="text-muted-foreground">Dossiers patients (identité, sexe, date de naissance, téléphone, adresse, contact d'urgence, allergies), fiche complète avec solde dû, historique des consultations et des factures, recherche ; export du dossier (JSON, réservé au propriétaire et au médecin) et suppression par le propriétaire, les factures et paiements étant conservés sous forme anonymisée pour la comptabilité.</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">Consultations et rendez-vous</h4>
@@ -36,7 +36,7 @@ export function GuideContent() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">Facturation et paiements</h4>
-        <p className="text-muted-foreground">Factures avec ventilation HT / TVA / TTC, encaissements en espèces ou Mobile Money, statuts (payée, partiellement payée, impayée) et reste à recouvrer. Facture et reçu imprimés avec ventilation HT / TVA / TTC.</p>
+        <p className="text-muted-foreground">Factures avec ventilation HT / TVA / TTC, encaissements en espèces, Mobile Money (T-Money, Flooz) ou virement bancaire, statuts (soldée, partielle, impayée) et reste à recouvrer. Facture et reçu imprimés avec ventilation HT / TVA / TTC.</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">TVA</h4>
@@ -44,7 +44,7 @@ export function GuideContent() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">Caisse et dépenses</h4>
-        <p className="text-muted-foreground">Ouverture et fermeture de la caisse, fond de caisse, journal des mouvements d'espèces ; enregistrement des dépenses de la clinique. Les catégories de dépenses sont définies par votre clinique dans les paramètres (ajout, renommage, retrait d'une catégorie inutilisée) : les 5 catégories proposées au départ — Consommables, Salaires, Eau / électricité, Équipement, Autre — ne sont qu'un point de départ, vous pouvez créer par exemple « Loyer » ou « Assurance ». Une catégorie déjà utilisée ne peut pas être retirée, pour garder l'historique et les rapports lisibles. Un encaissement met à jour la facture, la caisse et les rapports en même temps, sans double comptage.</p>
+        <p className="text-muted-foreground">Ouverture et fermeture de la session de caisse espèces, fond de caisse, journal des entrées et sorties (tous modes de paiement, avec filtres) ; enregistrement des dépenses de la clinique. Les catégories de dépenses sont définies par votre clinique dans les paramètres (ajout, renommage, retrait d'une catégorie inutilisée) : les 5 catégories proposées au départ — Consommables, Salaires, Eau / électricité, Équipement, Autre — ne sont qu'un point de départ, vous pouvez créer par exemple « Loyer » ou « Assurance ». Une catégorie déjà utilisée ne peut pas être retirée, pour garder l'historique et les rapports lisibles. Un encaissement met à jour la facture, la caisse et les rapports en même temps, sans double comptage.</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">Services et comptabilité par activités</h4>
@@ -60,11 +60,11 @@ export function GuideContent() {
       </section>
       <section>
         <h4 className="font-semibold mb-1">Protection des données et rôles</h4>
-        <p className="text-muted-foreground">Consentement du patient à la création du dossier, jamais coché d'avance. Quatre rôles : Propriétaire, Médecin, Secrétaire, Comptable — la secrétaire et le comptable ne voient pas les informations médicales, les téléphones sont masqués pour le comptable. Journal d'activité (métadonnées seulement, jamais de données médicales).</p>
+        <p className="text-muted-foreground">Consentement du patient à la création du dossier, jamais coché d'avance. Quatre rôles : Propriétaire, Médecin, Secrétaire, Comptable, avec des droits de lecture et d'écriture différents selon les modules (patients, consultations, rendez-vous, facturation, caisse, rapports, paramètres) ; sur la fiche patient, les allergies et les détails médicaux des consultations sont réservés au propriétaire et au médecin, et les téléphones des patients sont masqués pour le comptable. L'export d'un dossier est réservé au propriétaire et au médecin, sa suppression au propriétaire. Journal d'activité (métadonnées seulement, jamais de données médicales).</p>
       </section>
       <section>
         <h4 className="font-semibold mb-1">Essai et abonnements</h4>
-        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients, 1 Go), un seul par clinique, accès bloqué à l'expiration. Plans : Clinique 9 900 FCFA/mois (10 utilisateurs, 1 000 patients, 20 Go), Réseau 29 900 FCFA/mois (30 utilisateurs, 5 000 patients, 100 Go). Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois. Le paiement en ligne n'est pas encore disponible : contactez ORIONEXA pour activer votre abonnement.</p>
+        <p className="text-muted-foreground">Essai gratuit de 30 jours en libre-service (2 utilisateurs, 50 patients), un seul par clinique, accès bloqué à l'expiration. Plans : Clinique 9 900 FCFA/mois (10 utilisateurs, 1 000 patients), Réseau 29 900 FCFA/mois (30 utilisateurs, 5 000 patients). Chaque nouvel abonnement payant inclut 2 mois gratuits : la facturation commence au 3e mois. Le paiement en ligne n'est pas encore disponible : contactez ORIONEXA (admin@orionexa.net) pour activer votre abonnement.</p>
       </section>
     </div>
   );

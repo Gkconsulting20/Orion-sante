@@ -150,9 +150,9 @@ export function initialPlatformData(): PlatformData {
   const createdAt = now();
   const start = today();
   const plans: PlatformPlan[] = [
-    { id: "plan-trial", name: "Essai gratuit", priceMonthly: 0, periodMonths: 1, maxUsers: 2, maxPatients: 50, maxStorageGb: 1, features: "30 jours d'essai · 2 utilisateurs · 50 patients · 1 Go", active: true },
-    { id: "plan-clinique", name: "Clinique", priceMonthly: 9900, periodMonths: 1, maxUsers: 10, maxPatients: 1000, maxStorageGb: 20, features: "10 utilisateurs · 1 000 patients · 20 Go", active: true },
-    { id: "plan-reseau", name: "Réseau", priceMonthly: 29900, periodMonths: 1, maxUsers: 30, maxPatients: 5000, maxStorageGb: 100, features: "30 utilisateurs · 5 000 patients · 100 Go", active: true },
+    { id: "plan-trial", name: "Essai gratuit", priceMonthly: 0, periodMonths: 1, maxUsers: 2, maxPatients: 50, maxStorageGb: 1, features: "30 jours d'essai · 2 utilisateurs · 50 patients", active: true },
+    { id: "plan-clinique", name: "Clinique", priceMonthly: 9900, periodMonths: 1, maxUsers: 10, maxPatients: 1000, maxStorageGb: 20, features: "10 utilisateurs · 1 000 patients", active: true },
+    { id: "plan-reseau", name: "Réseau", priceMonthly: 29900, periodMonths: 1, maxUsers: 30, maxPatients: 5000, maxStorageGb: 100, features: "30 utilisateurs · 5 000 patients", active: true },
   ];
   const salespeople: PlatformSalesperson[] = [
     { id: "sp-1", firstName: "Kossi", lastName: "Agbeko", email: "kossi.agbeko@example.tg", phone: "+228 90 11 22 33", region: "Maritime", commissionRate: 10, monthlyGoal: 500000, active: true },
@@ -183,7 +183,7 @@ export function initialPlatformData(): PlatformData {
 /**
  * Fusion des plans (décision ORIONEXA, 27 nov. 2026) : le plan Solo
  * disparaît, Clinique passe à 9 900 FCFA/mois (10 utilisateurs,
- * 1 000 patients, 20 Go) et Réseau à 29 900 FCFA/mois. La ligne plateforme
+ * 1 000 patients) et Réseau à 29 900 FCFA/mois. La ligne plateforme
  * existante en base n'est pas réécrite par le seed (insertion seulement si
  * absente), donc cette migration aligne les plans déjà stockés au premier
  * accès après le déploiement. Idempotente : ne fait rien une fois appliquée.
@@ -196,13 +196,22 @@ export function migrateLegacyPlans(data: PlatformData): boolean {
   data.plans = data.plans.filter((p) => p.id !== "plan-solo");
   if (data.plans.length !== before) changed = true;
   for (const plan of data.plans) {
+    // Audit guide/plans (18 déc. 2026) : aucun quota de stockage n'est
+    // appliqué dans le code (maxStorageGb n'est qu'un champ admin) ; la
+    // mention « X Go » est retirée des textes de plans déjà stockés pour
+    // ne pas promettre une limite non développée. Prix inchangés.
+    const features = plan.features.replace(/\s*·\s*\d+\s*Go/g, "");
+    if (features !== plan.features) {
+      plan.features = features;
+      changed = true;
+    }
     if (plan.id === "plan-clinique") {
       if (plan.priceMonthly !== 9900 || plan.maxUsers !== 10 || plan.maxPatients !== 1000 || plan.maxStorageGb !== 20) {
         plan.priceMonthly = 9900;
         plan.maxUsers = 10;
         plan.maxPatients = 1000;
         plan.maxStorageGb = 20;
-        plan.features = "10 utilisateurs · 1 000 patients · 20 Go";
+        plan.features = "10 utilisateurs · 1 000 patients";
         changed = true;
       }
     }
@@ -212,7 +221,7 @@ export function migrateLegacyPlans(data: PlatformData): boolean {
         plan.maxUsers = 30;
         plan.maxPatients = 5000;
         plan.maxStorageGb = 100;
-        plan.features = "30 utilisateurs · 5 000 patients · 100 Go";
+        plan.features = "30 utilisateurs · 5 000 patients";
         changed = true;
       }
     }

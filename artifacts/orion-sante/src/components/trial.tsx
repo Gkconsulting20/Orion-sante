@@ -161,7 +161,7 @@ export function TrialExpiredPanel() {
         <Clock className="size-6 text-destructive mb-3" />
         <div className="font-display font-semibold">Votre essai gratuit est terminé</div>
         <p className="text-sm text-muted-foreground mt-1 max-w-md">
-          Votre accès à la clinique est bloqué. Écrivez à contact@orionexa.com pour passer à un
+          Votre accès à la clinique est bloqué. Écrivez à admin@orionexa.net pour passer à un
           abonnement payant et retrouver l'accès à votre clinique — les 2 premiers mois de
           l'abonnement sont gratuits.
         </p>
