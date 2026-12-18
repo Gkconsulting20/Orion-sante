@@ -479,6 +479,67 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/PlatformSale" }
+  # Espace personnel du commercial (18 déc. 2026) : lecture de SES cliniques
+  # apportées et de SES commissions uniquement, jamais de patient ni de
+  # donnée médicale, jamais l'espace admin /commercialisation.
+  /commercial/me:
+    get:
+      operationId: getCommercialMe
+      responses:
+        "200":
+          description: Personal space of the signed-in salesperson
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercialSpace" }
+  /commercial/activity-reports:
+    post:
+      operationId: createCommercialActivityReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActivityReportInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityReport" }
+  /platform/activity-reports:
+    get:
+      operationId: getPlatformActivityReports
+      responses:
+        "200":
+          description: Activity reports of all salespeople (admin)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ActivityReport" }
+  # Commission due seulement quand le client paie réellement : l'admin
+  # confirme le paiement reçu, puis marque la commission payée.
+  /platform/sales/{id}/confirm-payment:
+    post:
+      operationId: confirmPlatformSalePayment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Client payment confirmed, commission now due
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlatformSale" }
+  /platform/sales/{id}/mark-commission-paid:
+    post:
+      operationId: markPlatformSaleCommissionPaid
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Commission marked as paid to the salesperson
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlatformSale" }
 components:
   schemas:
     HealthStatus:
@@ -803,9 +864,12 @@ components:
           items: { $ref: "#/components/schemas/Payment" }
     PlatformMe:
       type: object
-      required: [isPlatformAdmin]
+      required: [isPlatformAdmin, isSalesperson]
       properties:
         isPlatformAdmin: { type: boolean }
+        # Vrai si le compte connecté est lié à une fiche commercial active :
+        # il a alors son espace personnel /commercial (jamais l'admin).
+        isSalesperson: { type: boolean }
     TrialStartInput:
       type: object
       required: [clinicName, contactName, phone]
@@ -901,6 +965,14 @@ components:
         commissionRate: { type: number }
         monthlyGoal: { type: integer, minimum: 0 }
         active: { type: boolean }
+        # Code court dicible (ex. AGBE01) : lien d'affiliation
+        # /sign-up?ref=CODE et saisie manuelle à l'inscription de l'essai.
+        # Généré automatiquement si absent. Optionnel : anciennes fiches.
+        code: { type: string, maxLength: 12 }
+        # Identifiant Clerk du compte du commercial, lié par l'admin :
+        # c'est lui qui ouvre l'espace personnel /commercial. Vide = pas
+        # encore de compte lié.
+        userId: { type: string, maxLength: 200 }
     PlatformSalespersonInput:
       type: object
       required: [firstName, lastName, email, phone, region, commissionRate, monthlyGoal, active]
@@ -913,6 +985,8 @@ components:
         commissionRate: { type: number, minimum: 0, maximum: 100 }
         monthlyGoal: { type: integer, minimum: 0 }
         active: { type: boolean }
+        code: { type: string, maxLength: 12 }
+        userId: { type: string, maxLength: 200 }
     PlatformSubscription:
       type: object
       required: [id, clientId, planId, startDate, durationMonths, endDate, status, amount, commission]
@@ -958,6 +1032,86 @@ components:
         # les mois gratuits). Optionnel : les ventes créées avant cette offre
         # n'ont pas ce champ.
         commissionDueDate: { type: string }
+        # Paiement du client confirmé reçu par l'admin : la commission
+        # devient due à ce moment seulement (jamais avant). Vide = à venir.
+        paymentConfirmedAt: { type: string }
+        # Commission effectivement versée au commercial (marquée par l'admin).
+        commissionPaidAt: { type: string }
+    ActivityReport:
+      type: object
+      required: [id, commercialId, date, visits, calls, trials, notes, createdAt]
+      properties:
+        id: { type: string }
+        commercialId: { type: string }
+        commercialName: { type: string }
+        date: { type: string }
+        visits: { type: integer, minimum: 0 }
+        calls: { type: integer, minimum: 0 }
+        trials: { type: integer, minimum: 0 }
+        notes: { type: string, maxLength: 2000 }
+        createdAt: { type: string }
+    ActivityReportInput:
+      type: object
+      required: [date, visits, calls, trials, notes]
+      properties:
+        date: { type: string }
+        visits: { type: integer, minimum: 0, maximum: 10000 }
+        calls: { type: integer, minimum: 0, maximum: 10000 }
+        trials: { type: integer, minimum: 0, maximum: 10000 }
+        notes: { type: string, maxLength: 2000 }
+    CommercialClinic:
+      type: object
+      required: [id, clinicName, contactName, phone, status, planName, planAmount, createdAt, subscriptionStatus, subscriptionEndDate]
+      properties:
+        id: { type: string }
+        clinicName: { type: string }
+        contactName: { type: string }
+        phone: { type: string }
+        status: { type: string, enum: [trial, active, suspended, inactive] }
+        planName: { type: string }
+        planAmount: { type: integer }
+        createdAt: { type: string }
+        subscriptionStatus: { type: string, enum: [active, cancelled, expired, none] }
+        subscriptionEndDate: { type: string }
+    CommercialCommission:
+      type: object
+      required: [id, clinicName, label, amount, commission, commissionStatus, commissionDueDate, paymentConfirmedAt, commissionPaidAt, createdAt]
+      properties:
+        id: { type: string }
+        clinicName: { type: string }
+        label: { type: string }
+        amount: { type: integer }
+        commission: { type: integer }
+        # a_venir = paiement client pas encore confirmé ; due = paiement
+        # confirmé, commission à verser ; payee = commission versée.
+        commissionStatus: { type: string, enum: [a_venir, due, payee] }
+        commissionDueDate: { type: string }
+        paymentConfirmedAt: { type: string }
+        commissionPaidAt: { type: string }
+        createdAt: { type: string }
+    CommercialSpace:
+      type: object
+      required: [firstName, lastName, code, commissionRate, clinicsTotal, clinicsTrial, clinicsActive, commissionDue, commissionPaid, commissionUpcoming, clinics, commissions, activityReports]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        code: { type: string }
+        commissionRate: { type: number }
+        clinicsTotal: { type: integer }
+        clinicsTrial: { type: integer }
+        clinicsActive: { type: integer }
+        commissionDue: { type: integer }
+        commissionPaid: { type: integer }
+        commissionUpcoming: { type: integer }
+        clinics:
+          type: array
+          items: { $ref: "#/components/schemas/CommercialClinic" }
+        commissions:
+          type: array
+          items: { $ref: "#/components/schemas/CommercialCommission" }
+        activityReports:
+          type: array
+          items: { $ref: "#/components/schemas/ActivityReport" }
     PlatformDashboard:
       type: object
       required: [clientsTotal, clientsTrial, clientsActive, mrr, revenueTotal, commissionsTotal, salespeopleCount, recentClients]

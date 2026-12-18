@@ -39,7 +39,7 @@ export function TrialStartCard({ defaultClinicName }: { defaultClinicName: strin
   const refreshTrial = useRefreshTrial();
   const { data: ws } = useWorkspace();
   const updateSettings = useUpdateSettings();
-  const [f, setF] = useState({ clinicName: defaultClinicName, contactName: "", phone: "", email: "" });
+  const [f, setF] = useState({ clinicName: defaultClinicName, contactName: "", phone: "", email: "", ref: readTrialRef() });
   // Logo configurable dès la création de la clinique (Cap, 11 déc. 2026).
   const [logo, setLogo] = useState("");
   const [err, setErr] = useState("");
@@ -58,7 +58,7 @@ export function TrialStartCard({ defaultClinicName }: { defaultClinicName: strin
           contactName: f.contactName.trim(),
           phone: f.phone.trim(),
           email: f.email.trim() || undefined,
-          ref: readTrialRef() || undefined,
+          ref: f.ref.trim() || undefined,
         },
       });
       clearTrialRef();
@@ -133,6 +133,9 @@ export function TrialStartCard({ defaultClinicName }: { defaultClinicName: strin
             </Field>
             <Field label="E-mail (facultatif)">
               <input className="field" type="email" value={f.email} maxLength={150} onChange={(e) => setF({ ...f, email: e.target.value })} data-testid="input-trial-email" />
+            </Field>
+            <Field label="Code du commercial (facultatif)" hint="Si un commercial ORIONEXA vous accompagne, saisissez son code (ex. AGBE01) : votre clinique lui sera rattachée.">
+              <input className="field num uppercase" value={f.ref} maxLength={100} placeholder="Ex. AGBE01" onChange={(e) => setF({ ...f, ref: e.target.value })} data-testid="input-trial-ref" />
             </Field>
             <div className="sm:col-span-2">
               <Field label="Logo de la clinique (facultatif)">

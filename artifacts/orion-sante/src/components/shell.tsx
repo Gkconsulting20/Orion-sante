@@ -86,12 +86,22 @@ function InstallButton() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const [loc] = useLocation();
+  const [loc, setLocation] = useLocation();
   const { data: ws } = useWorkspace();
   const { data: platformMe } = usePlatformMe({
     query: { staleTime: 5 * 60_000, retry: 1 },
   });
   const isPlatformAdmin = platformMe?.isPlatformAdmin ?? false;
+  const isSalesperson = platformMe?.isSalesperson ?? false;
+  // Commercial sans clinique à lui (pas d'essai/abonnement propre) : son
+  // accueil est son espace commercial, pas le tableau de bord d'une clinique
+  // vide. Un double rôle (commercial + clinique en essai/abonnement) garde
+  // l'accès normal aux deux espaces.
+  const commercialOnly = isSalesperson && !isPlatformAdmin && !!ws && !ws.isDemo &&
+    (!ws.trialStatus || ws.trialStatus.status === "none");
+  useEffect(() => {
+    if (commercialOnly && loc === "/") setLocation("/commercial");
+  }, [commercialOnly, loc, setLocation]);
   const active = (href: string) => (href === "/" ? loc === "/" : loc.startsWith(href));
   const open = ws?.cashSession.isOpen;
 
@@ -106,15 +116,15 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="mx-4 mb-4 rounded-xl bg-sidebar-accent/60 px-3 py-2.5">
-          <div className="text-[10px] uppercase tracking-wider text-sidebar-foreground/50">Clinique</div>
-          <div className="text-sm font-medium truncate" data-testid="text-clinic-name">{ws?.settings.clinicName ?? "…"}</div>
+          <div className="text-[10px] uppercase tracking-wider text-sidebar-foreground/50">{commercialOnly ? "Espace" : "Clinique"}</div>
+          <div className="text-sm font-medium truncate" data-testid="text-clinic-name">{commercialOnly ? "Commercial ORIONEXA" : ws?.settings.clinicName ?? "…"}</div>
           <div className="flex items-center gap-1.5 mt-1 text-[11px] text-sidebar-foreground/65">
             <span className={cn("size-1.5 rounded-full", open ? "bg-[hsl(172_58%_50%)] pulse-dot" : "bg-sidebar-foreground/30")} />
             {open ? "Caisse ouverte" : "Caisse fermée"}
           </div>
         </div>
         <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
-          {NAV.map(({ href, label, icon: Icon }) => (
+          {(commercialOnly ? [] : NAV).map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} data-testid={`link-nav-${href.slice(1) || "home"}`}
               className={cn("relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                 active(href) ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}>
@@ -122,9 +132,20 @@ export function Shell({ children }: { children: ReactNode }) {
               <Icon className="size-[17px]" /> {label}
             </Link>
           ))}
-          {isPlatformAdmin && (
+          {isSalesperson && (
             <>
               <div className="pt-4 pb-1 px-3 text-[10px] uppercase tracking-wider text-sidebar-foreground/50">ORIONEXA</div>
+              <Link href="/commercial" data-testid="link-nav-commercial"
+                className={cn("relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                  active("/commercial") && !active("/commercialisation") ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}>
+                {active("/commercial") && !active("/commercialisation") && <span className="absolute -left-3 top-2 bottom-2 w-[3px] rounded-r bg-sidebar-primary" />}
+                <Briefcase className="size-[17px]" /> Mon espace commercial
+              </Link>
+            </>
+          )}
+          {isPlatformAdmin && (
+            <>
+              {!isSalesperson && <div className="pt-4 pb-1 px-3 text-[10px] uppercase tracking-wider text-sidebar-foreground/50">ORIONEXA</div>}
               <Link href="/commercialisation" data-testid="link-nav-commercialisation"
                 className={cn("relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                   active("/commercialisation") ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium" : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}>
@@ -156,9 +177,12 @@ export function Shell({ children }: { children: ReactNode }) {
             <Show when="signed-in"><MobileSignOut /></Show>
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3 pb-2.5">
-            {NAV.map(({ href, label }) => (
+            {(commercialOnly ? [] : NAV).map(({ href, label }) => (
               <Link key={href} href={href} className={cn("whitespace-nowrap text-xs px-3 py-1.5 rounded-full", active(href) ? "bg-sidebar-primary text-sidebar-primary-foreground" : "bg-sidebar-accent/60")}>{label}</Link>
             ))}
+            {isSalesperson && (
+              <Link href="/commercial" className={cn("whitespace-nowrap text-xs px-3 py-1.5 rounded-full", active("/commercial") && !active("/commercialisation") ? "bg-sidebar-primary text-sidebar-primary-foreground" : "bg-sidebar-accent/60")}>Mon espace commercial</Link>
+            )}
             {isPlatformAdmin && (
               <Link href="/commercialisation" className={cn("whitespace-nowrap text-xs px-3 py-1.5 rounded-full", active("/commercialisation") ? "bg-sidebar-primary text-sidebar-primary-foreground" : "bg-sidebar-accent/60")}>Commercialisation</Link>
             )}

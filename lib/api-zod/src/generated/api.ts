@@ -1084,7 +1084,8 @@ export const ExportPatientResponse = zod.object({
 
 
 export const GetPlatformMeResponse = zod.object({
-  "isPlatformAdmin": zod.boolean()
+  "isPlatformAdmin": zod.boolean(),
+  "isSalesperson": zod.boolean()
 })
 
 
@@ -1316,6 +1317,10 @@ export const getPlatformSalespeopleResponseRegionMax = 100;
 
 export const getPlatformSalespeopleResponseMonthlyGoalMin = 0;
 
+export const getPlatformSalespeopleResponseCodeMax = 12;
+
+export const getPlatformSalespeopleResponseUserIdMax = 200;
+
 
 
 export const GetPlatformSalespeopleResponseItem = zod.object({
@@ -1327,7 +1332,9 @@ export const GetPlatformSalespeopleResponseItem = zod.object({
   "region": zod.string().max(getPlatformSalespeopleResponseRegionMax),
   "commissionRate": zod.number(),
   "monthlyGoal": zod.number().int().min(getPlatformSalespeopleResponseMonthlyGoalMin),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "code": zod.string().max(getPlatformSalespeopleResponseCodeMax).optional(),
+  "userId": zod.string().max(getPlatformSalespeopleResponseUserIdMax).optional()
 })
 export const GetPlatformSalespeopleResponse = zod.array(GetPlatformSalespeopleResponseItem)
 
@@ -1347,6 +1354,10 @@ export const createPlatformSalespersonBodyCommissionRateMax = 100;
 
 export const createPlatformSalespersonBodyMonthlyGoalMin = 0;
 
+export const createPlatformSalespersonBodyCodeMax = 12;
+
+export const createPlatformSalespersonBodyUserIdMax = 200;
+
 
 
 export const CreatePlatformSalespersonBody = zod.object({
@@ -1357,7 +1368,9 @@ export const CreatePlatformSalespersonBody = zod.object({
   "region": zod.string().max(createPlatformSalespersonBodyRegionMax),
   "commissionRate": zod.number().min(createPlatformSalespersonBodyCommissionRateMin).max(createPlatformSalespersonBodyCommissionRateMax),
   "monthlyGoal": zod.number().int().min(createPlatformSalespersonBodyMonthlyGoalMin),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "code": zod.string().max(createPlatformSalespersonBodyCodeMax).optional(),
+  "userId": zod.string().max(createPlatformSalespersonBodyUserIdMax).optional()
 })
 
 export const createPlatformSalespersonResponseFirstNameMax = 100;
@@ -1372,6 +1385,10 @@ export const createPlatformSalespersonResponseRegionMax = 100;
 
 export const createPlatformSalespersonResponseMonthlyGoalMin = 0;
 
+export const createPlatformSalespersonResponseCodeMax = 12;
+
+export const createPlatformSalespersonResponseUserIdMax = 200;
+
 
 
 export const CreatePlatformSalespersonResponse = zod.object({
@@ -1383,7 +1400,9 @@ export const CreatePlatformSalespersonResponse = zod.object({
   "region": zod.string().max(createPlatformSalespersonResponseRegionMax),
   "commissionRate": zod.number(),
   "monthlyGoal": zod.number().int().min(createPlatformSalespersonResponseMonthlyGoalMin),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "code": zod.string().max(createPlatformSalespersonResponseCodeMax).optional(),
+  "userId": zod.string().max(createPlatformSalespersonResponseUserIdMax).optional()
 })
 
 
@@ -1406,6 +1425,10 @@ export const updatePlatformSalespersonBodyCommissionRateMax = 100;
 
 export const updatePlatformSalespersonBodyMonthlyGoalMin = 0;
 
+export const updatePlatformSalespersonBodyCodeMax = 12;
+
+export const updatePlatformSalespersonBodyUserIdMax = 200;
+
 
 
 export const UpdatePlatformSalespersonBody = zod.object({
@@ -1416,7 +1439,9 @@ export const UpdatePlatformSalespersonBody = zod.object({
   "region": zod.string().max(updatePlatformSalespersonBodyRegionMax),
   "commissionRate": zod.number().min(updatePlatformSalespersonBodyCommissionRateMin).max(updatePlatformSalespersonBodyCommissionRateMax),
   "monthlyGoal": zod.number().int().min(updatePlatformSalespersonBodyMonthlyGoalMin),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "code": zod.string().max(updatePlatformSalespersonBodyCodeMax).optional(),
+  "userId": zod.string().max(updatePlatformSalespersonBodyUserIdMax).optional()
 })
 
 export const updatePlatformSalespersonResponseFirstNameMax = 100;
@@ -1431,6 +1456,10 @@ export const updatePlatformSalespersonResponseRegionMax = 100;
 
 export const updatePlatformSalespersonResponseMonthlyGoalMin = 0;
 
+export const updatePlatformSalespersonResponseCodeMax = 12;
+
+export const updatePlatformSalespersonResponseUserIdMax = 200;
+
 
 
 export const UpdatePlatformSalespersonResponse = zod.object({
@@ -1442,7 +1471,9 @@ export const UpdatePlatformSalespersonResponse = zod.object({
   "region": zod.string().max(updatePlatformSalespersonResponseRegionMax),
   "commissionRate": zod.number(),
   "monthlyGoal": zod.number().int().min(updatePlatformSalespersonResponseMonthlyGoalMin),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "code": zod.string().max(updatePlatformSalespersonResponseCodeMax).optional(),
+  "userId": zod.string().max(updatePlatformSalespersonResponseUserIdMax).optional()
 })
 
 
@@ -1687,8 +1718,177 @@ export const GetPlatformSalesResponseItem = zod.object({
   "status": zod.string(),
   "createdAt": zod.string(),
   "label": zod.string(),
-  "commissionDueDate": zod.string().optional()
+  "commissionDueDate": zod.string().optional(),
+  "paymentConfirmedAt": zod.string().optional(),
+  "commissionPaidAt": zod.string().optional()
 })
 export const GetPlatformSalesResponse = zod.array(GetPlatformSalesResponseItem)
+
+
+export const getCommercialMeResponseActivityReportsItemVisitsMin = 0;
+
+export const getCommercialMeResponseActivityReportsItemCallsMin = 0;
+
+export const getCommercialMeResponseActivityReportsItemTrialsMin = 0;
+
+export const getCommercialMeResponseActivityReportsItemNotesMax = 2000;
+
+
+
+export const GetCommercialMeResponse = zod.object({
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "code": zod.string(),
+  "commissionRate": zod.number(),
+  "clinicsTotal": zod.number().int(),
+  "clinicsTrial": zod.number().int(),
+  "clinicsActive": zod.number().int(),
+  "commissionDue": zod.number().int(),
+  "commissionPaid": zod.number().int(),
+  "commissionUpcoming": zod.number().int(),
+  "clinics": zod.array(zod.object({
+  "id": zod.string(),
+  "clinicName": zod.string(),
+  "contactName": zod.string(),
+  "phone": zod.string(),
+  "status": zod.enum(['trial', 'active', 'suspended', 'inactive']),
+  "planName": zod.string(),
+  "planAmount": zod.number().int(),
+  "createdAt": zod.string(),
+  "subscriptionStatus": zod.enum(['active', 'cancelled', 'expired', 'none']),
+  "subscriptionEndDate": zod.string()
+})),
+  "commissions": zod.array(zod.object({
+  "id": zod.string(),
+  "clinicName": zod.string(),
+  "label": zod.string(),
+  "amount": zod.number().int(),
+  "commission": zod.number().int(),
+  "commissionStatus": zod.enum(['a_venir', 'due', 'payee']),
+  "commissionDueDate": zod.string(),
+  "paymentConfirmedAt": zod.string(),
+  "commissionPaidAt": zod.string(),
+  "createdAt": zod.string()
+})),
+  "activityReports": zod.array(zod.object({
+  "id": zod.string(),
+  "commercialId": zod.string(),
+  "commercialName": zod.string().optional(),
+  "date": zod.string(),
+  "visits": zod.number().int().min(getCommercialMeResponseActivityReportsItemVisitsMin),
+  "calls": zod.number().int().min(getCommercialMeResponseActivityReportsItemCallsMin),
+  "trials": zod.number().int().min(getCommercialMeResponseActivityReportsItemTrialsMin),
+  "notes": zod.string().max(getCommercialMeResponseActivityReportsItemNotesMax),
+  "createdAt": zod.string()
+}))
+})
+
+
+export const createCommercialActivityReportBodyVisitsMin = 0;
+export const createCommercialActivityReportBodyVisitsMax = 10000;
+
+export const createCommercialActivityReportBodyCallsMin = 0;
+export const createCommercialActivityReportBodyCallsMax = 10000;
+
+export const createCommercialActivityReportBodyTrialsMin = 0;
+export const createCommercialActivityReportBodyTrialsMax = 10000;
+
+export const createCommercialActivityReportBodyNotesMax = 2000;
+
+
+
+export const CreateCommercialActivityReportBody = zod.object({
+  "date": zod.string(),
+  "visits": zod.number().int().min(createCommercialActivityReportBodyVisitsMin).max(createCommercialActivityReportBodyVisitsMax),
+  "calls": zod.number().int().min(createCommercialActivityReportBodyCallsMin).max(createCommercialActivityReportBodyCallsMax),
+  "trials": zod.number().int().min(createCommercialActivityReportBodyTrialsMin).max(createCommercialActivityReportBodyTrialsMax),
+  "notes": zod.string().max(createCommercialActivityReportBodyNotesMax)
+})
+
+export const createCommercialActivityReportResponseVisitsMin = 0;
+
+export const createCommercialActivityReportResponseCallsMin = 0;
+
+export const createCommercialActivityReportResponseTrialsMin = 0;
+
+export const createCommercialActivityReportResponseNotesMax = 2000;
+
+
+
+export const CreateCommercialActivityReportResponse = zod.object({
+  "id": zod.string(),
+  "commercialId": zod.string(),
+  "commercialName": zod.string().optional(),
+  "date": zod.string(),
+  "visits": zod.number().int().min(createCommercialActivityReportResponseVisitsMin),
+  "calls": zod.number().int().min(createCommercialActivityReportResponseCallsMin),
+  "trials": zod.number().int().min(createCommercialActivityReportResponseTrialsMin),
+  "notes": zod.string().max(createCommercialActivityReportResponseNotesMax),
+  "createdAt": zod.string()
+})
+
+
+export const getPlatformActivityReportsResponseVisitsMin = 0;
+
+export const getPlatformActivityReportsResponseCallsMin = 0;
+
+export const getPlatformActivityReportsResponseTrialsMin = 0;
+
+export const getPlatformActivityReportsResponseNotesMax = 2000;
+
+
+
+export const GetPlatformActivityReportsResponseItem = zod.object({
+  "id": zod.string(),
+  "commercialId": zod.string(),
+  "commercialName": zod.string().optional(),
+  "date": zod.string(),
+  "visits": zod.number().int().min(getPlatformActivityReportsResponseVisitsMin),
+  "calls": zod.number().int().min(getPlatformActivityReportsResponseCallsMin),
+  "trials": zod.number().int().min(getPlatformActivityReportsResponseTrialsMin),
+  "notes": zod.string().max(getPlatformActivityReportsResponseNotesMax),
+  "createdAt": zod.string()
+})
+export const GetPlatformActivityReportsResponse = zod.array(GetPlatformActivityReportsResponseItem)
+
+
+export const ConfirmPlatformSalePaymentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ConfirmPlatformSalePaymentResponse = zod.object({
+  "id": zod.string(),
+  "clientId": zod.string(),
+  "commercialId": zod.string(),
+  "source": zod.enum(['web', 'commercial', 'partner']),
+  "amount": zod.number().int(),
+  "commission": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "label": zod.string(),
+  "commissionDueDate": zod.string().optional(),
+  "paymentConfirmedAt": zod.string().optional(),
+  "commissionPaidAt": zod.string().optional()
+})
+
+
+export const MarkPlatformSaleCommissionPaidParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const MarkPlatformSaleCommissionPaidResponse = zod.object({
+  "id": zod.string(),
+  "clientId": zod.string(),
+  "commercialId": zod.string(),
+  "source": zod.enum(['web', 'commercial', 'partner']),
+  "amount": zod.number().int(),
+  "commission": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "label": zod.string(),
+  "commissionDueDate": zod.string().optional(),
+  "paymentConfirmedAt": zod.string().optional(),
+  "commissionPaidAt": zod.string().optional()
+})
 
 

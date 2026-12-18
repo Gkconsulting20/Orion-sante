@@ -1,6 +1,8 @@
 /**
  * Parrainage de l'essai gratuit : le paramètre `ref=` désigne un commercial
- * (lien partagé : /sign-up?ref=<id du commercial>).
+ * par son code court dicible (lien partagé : /sign-up?ref=AGBE01 ; l'ancien
+ * identifiant interne reste accepté côté serveur). Le code peut aussi être
+ * saisi manuellement dans le formulaire de démarrage de l'essai.
  *
  * Le paramètre est capté dès l'arrivée sur le site (avant l'inscription
  * Clerk, qui fait perdre la chaîne de requête) et conservé dans la session

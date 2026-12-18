@@ -25,9 +25,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ActivityReport,
+  ActivityReportInput,
   AuditLogEntry,
   CashSession,
   CashSessionInput,
+  CommercialSpace,
   Dashboard,
   Expense,
   ExpenseInput,
@@ -3312,4 +3315,412 @@ export function useGetPlatformSales<TData = Awaited<ReturnType<typeof getPlatfor
 
 
 
+
+export const getGetCommercialMeUrl = () => {
+
+
+
+
+  return `/api/commercial/me`
+}
+
+export const getCommercialMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<CommercialSpace> => {
+
+  return customFetch<CommercialSpace>(getGetCommercialMeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCommercialMeQueryKey = () => {
+    return [
+    `/api/commercial/me`
+    ] as const;
+    }
+
+
+export const getGetCommercialMeQueryOptions = <TData = Awaited<ReturnType<typeof getCommercialMe>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommercialMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCommercialMeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCommercialMe>>> = ({ signal }) => getCommercialMe({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCommercialMe>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCommercialMeQueryResult = NonNullable<Awaited<ReturnType<typeof getCommercialMe>>>
+export type GetCommercialMeQueryError = ErrorType<unknown>
+
+
+export function useGetCommercialMe<TData = Awaited<ReturnType<typeof getCommercialMe>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommercialMe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCommercialMe>>,
+          TError,
+          Awaited<ReturnType<typeof getCommercialMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCommercialMe<TData = Awaited<ReturnType<typeof getCommercialMe>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommercialMe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCommercialMe>>,
+          TError,
+          Awaited<ReturnType<typeof getCommercialMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCommercialMe<TData = Awaited<ReturnType<typeof getCommercialMe>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommercialMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetCommercialMe<TData = Awaited<ReturnType<typeof getCommercialMe>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommercialMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCommercialMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCommercialActivityReportUrl = () => {
+
+
+
+
+  return `/api/commercial/activity-reports`
+}
+
+export const createCommercialActivityReport = async (activityReportInput: ActivityReportInput, options?: Parameters<typeof customFetch>[1]): Promise<ActivityReport> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ActivityReport>(getCreateCommercialActivityReportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(activityReportInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCommercialActivityReportMutationKey = () => ['createCommercialActivityReport'] as const;
+
+export const getCreateCommercialActivityReportMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercialActivityReport>>, TError,CreateCommercialActivityReportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCommercialActivityReport>>, TError,CreateCommercialActivityReportMutationVariables, TContext> => {
+
+const mutationKey = getCreateCommercialActivityReportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCommercialActivityReport>>, CreateCommercialActivityReportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCommercialActivityReport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCommercialActivityReportMutationResult = NonNullable<Awaited<ReturnType<typeof createCommercialActivityReport>>>
+    export type CreateCommercialActivityReportMutationBody = BodyType<ActivityReportInput>
+    export type CreateCommercialActivityReportMutationError = ErrorType<unknown>
+    export type CreateCommercialActivityReportMutationVariables = {data: BodyType<ActivityReportInput>}
+
+    export const useCreateCommercialActivityReport = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommercialActivityReport>>, TError,CreateCommercialActivityReportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCommercialActivityReport>>,
+        TError,
+        CreateCommercialActivityReportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCommercialActivityReportMutationOptions(options), queryClient);
+    }
+
+export const getGetPlatformActivityReportsUrl = () => {
+
+
+
+
+  return `/api/platform/activity-reports`
+}
+
+export const getPlatformActivityReports = async ( options?: Parameters<typeof customFetch>[1]): Promise<ActivityReport[]> => {
+
+  return customFetch<ActivityReport[]>(getGetPlatformActivityReportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPlatformActivityReportsQueryKey = () => {
+    return [
+    `/api/platform/activity-reports`
+    ] as const;
+    }
+
+
+export const getGetPlatformActivityReportsQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformActivityReports>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformActivityReports>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlatformActivityReportsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformActivityReports>>> = ({ signal }) => getPlatformActivityReports({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlatformActivityReports>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlatformActivityReportsQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformActivityReports>>>
+export type GetPlatformActivityReportsQueryError = ErrorType<unknown>
+
+
+export function useGetPlatformActivityReports<TData = Awaited<ReturnType<typeof getPlatformActivityReports>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformActivityReports>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlatformActivityReports>>,
+          TError,
+          Awaited<ReturnType<typeof getPlatformActivityReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPlatformActivityReports<TData = Awaited<ReturnType<typeof getPlatformActivityReports>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformActivityReports>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlatformActivityReports>>,
+          TError,
+          Awaited<ReturnType<typeof getPlatformActivityReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPlatformActivityReports<TData = Awaited<ReturnType<typeof getPlatformActivityReports>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformActivityReports>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetPlatformActivityReports<TData = Awaited<ReturnType<typeof getPlatformActivityReports>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformActivityReports>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlatformActivityReportsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConfirmPlatformSalePaymentUrl = (id: string,) => {
+
+
+
+
+  return `/api/platform/sales/${id}/confirm-payment`
+}
+
+export const confirmPlatformSalePayment = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PlatformSale> => {
+
+  return customFetch<PlatformSale>(getConfirmPlatformSalePaymentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmPlatformSalePaymentMutationKey = () => ['confirmPlatformSalePayment'] as const;
+
+export const getConfirmPlatformSalePaymentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPlatformSalePayment>>, TError,ConfirmPlatformSalePaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmPlatformSalePayment>>, TError,ConfirmPlatformSalePaymentMutationVariables, TContext> => {
+
+const mutationKey = getConfirmPlatformSalePaymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmPlatformSalePayment>>, ConfirmPlatformSalePaymentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  confirmPlatformSalePayment(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmPlatformSalePaymentMutationResult = NonNullable<Awaited<ReturnType<typeof confirmPlatformSalePayment>>>
+
+    export type ConfirmPlatformSalePaymentMutationError = ErrorType<unknown>
+    export type ConfirmPlatformSalePaymentMutationVariables = {id: string}
+
+    export const useConfirmPlatformSalePayment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPlatformSalePayment>>, TError,ConfirmPlatformSalePaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmPlatformSalePayment>>,
+        TError,
+        ConfirmPlatformSalePaymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmPlatformSalePaymentMutationOptions(options), queryClient);
+    }
+
+export const getMarkPlatformSaleCommissionPaidUrl = (id: string,) => {
+
+
+
+
+  return `/api/platform/sales/${id}/mark-commission-paid`
+}
+
+export const markPlatformSaleCommissionPaid = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PlatformSale> => {
+
+  return customFetch<PlatformSale>(getMarkPlatformSaleCommissionPaidUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkPlatformSaleCommissionPaidMutationKey = () => ['markPlatformSaleCommissionPaid'] as const;
+
+export const getMarkPlatformSaleCommissionPaidMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markPlatformSaleCommissionPaid>>, TError,MarkPlatformSaleCommissionPaidMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markPlatformSaleCommissionPaid>>, TError,MarkPlatformSaleCommissionPaidMutationVariables, TContext> => {
+
+const mutationKey = getMarkPlatformSaleCommissionPaidMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markPlatformSaleCommissionPaid>>, MarkPlatformSaleCommissionPaidMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  markPlatformSaleCommissionPaid(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkPlatformSaleCommissionPaidMutationResult = NonNullable<Awaited<ReturnType<typeof markPlatformSaleCommissionPaid>>>
+
+    export type MarkPlatformSaleCommissionPaidMutationError = ErrorType<unknown>
+    export type MarkPlatformSaleCommissionPaidMutationVariables = {id: string}
+
+    export const useMarkPlatformSaleCommissionPaid = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markPlatformSaleCommissionPaid>>, TError,MarkPlatformSaleCommissionPaidMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markPlatformSaleCommissionPaid>>,
+        TError,
+        MarkPlatformSaleCommissionPaidMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkPlatformSaleCommissionPaidMutationOptions(options), queryClient);
+    }
 

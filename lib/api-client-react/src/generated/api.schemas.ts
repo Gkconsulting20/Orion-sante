@@ -494,6 +494,7 @@ export interface PatientExport {
 
 export interface PlatformMe {
   isPlatformAdmin: boolean;
+  isSalesperson: boolean;
 }
 
 export interface TrialStartInput {
@@ -657,6 +658,10 @@ export interface PlatformSalesperson {
   /** @minimum 0 */
   monthlyGoal: number;
   active: boolean;
+  /** @maxLength 12 */
+  code?: string;
+  /** @maxLength 200 */
+  userId?: string;
 }
 
 export interface PlatformSalespersonInput {
@@ -684,6 +689,10 @@ export interface PlatformSalespersonInput {
   /** @minimum 0 */
   monthlyGoal: number;
   active: boolean;
+  /** @maxLength 12 */
+  code?: string;
+  /** @maxLength 200 */
+  userId?: string;
 }
 
 export type PlatformSubscriptionStatus = typeof PlatformSubscriptionStatus[keyof typeof PlatformSubscriptionStatus];
@@ -744,6 +753,116 @@ export interface PlatformSale {
   createdAt: string;
   label: string;
   commissionDueDate?: string;
+  paymentConfirmedAt?: string;
+  commissionPaidAt?: string;
+}
+
+export interface ActivityReport {
+  id: string;
+  commercialId: string;
+  commercialName?: string;
+  date: string;
+  /** @minimum 0 */
+  visits: number;
+  /** @minimum 0 */
+  calls: number;
+  /** @minimum 0 */
+  trials: number;
+  /** @maxLength 2000 */
+  notes: string;
+  createdAt: string;
+}
+
+export interface ActivityReportInput {
+  date: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  visits: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  calls: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  trials: number;
+  /** @maxLength 2000 */
+  notes: string;
+}
+
+export type CommercialClinicStatus = typeof CommercialClinicStatus[keyof typeof CommercialClinicStatus];
+
+
+export const CommercialClinicStatus = {
+  trial: 'trial',
+  active: 'active',
+  suspended: 'suspended',
+  inactive: 'inactive',
+} as const;
+
+export type CommercialClinicSubscriptionStatus = typeof CommercialClinicSubscriptionStatus[keyof typeof CommercialClinicSubscriptionStatus];
+
+
+export const CommercialClinicSubscriptionStatus = {
+  active: 'active',
+  cancelled: 'cancelled',
+  expired: 'expired',
+  none: 'none',
+} as const;
+
+export interface CommercialClinic {
+  id: string;
+  clinicName: string;
+  contactName: string;
+  phone: string;
+  status: CommercialClinicStatus;
+  planName: string;
+  planAmount: number;
+  createdAt: string;
+  subscriptionStatus: CommercialClinicSubscriptionStatus;
+  subscriptionEndDate: string;
+}
+
+export type CommercialCommissionCommissionStatus = typeof CommercialCommissionCommissionStatus[keyof typeof CommercialCommissionCommissionStatus];
+
+
+export const CommercialCommissionCommissionStatus = {
+  a_venir: 'a_venir',
+  due: 'due',
+  payee: 'payee',
+} as const;
+
+export interface CommercialCommission {
+  id: string;
+  clinicName: string;
+  label: string;
+  amount: number;
+  commission: number;
+  commissionStatus: CommercialCommissionCommissionStatus;
+  commissionDueDate: string;
+  paymentConfirmedAt: string;
+  commissionPaidAt: string;
+  createdAt: string;
+}
+
+export interface CommercialSpace {
+  firstName: string;
+  lastName: string;
+  code: string;
+  commissionRate: number;
+  clinicsTotal: number;
+  clinicsTrial: number;
+  clinicsActive: number;
+  commissionDue: number;
+  commissionPaid: number;
+  commissionUpcoming: number;
+  clinics: CommercialClinic[];
+  commissions: CommercialCommission[];
+  activityReports: ActivityReport[];
 }
 
 export interface PlatformDashboard {

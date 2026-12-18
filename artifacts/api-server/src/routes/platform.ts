@@ -18,10 +18,14 @@ import {
   GetPlatformSubscriptionsResponse, GetPlatformSalesResponse, GetPlatformDashboardResponse,
   GetPlatformMeResponse, GetPlatformTrialStatusResponse,
   StartPlatformTrialBody, StartPlatformTrialResponse,
+  GetCommercialMeResponse, CreateCommercialActivityReportBody, CreateCommercialActivityReportResponse,
+  GetPlatformActivityReportsResponse,
+  ConfirmPlatformSalePaymentParams, ConfirmPlatformSalePaymentResponse,
+  MarkPlatformSaleCommissionPaidParams, MarkPlatformSaleCommissionPaidResponse,
   type PlatformClient,
 } from "@workspace/api-zod";
 import { id, now, today } from "../lib/clinic-data";
-import { PLATFORM_OWNER, initialPlatformData, migrateLegacyPlans, platformAudit, addMonths, daysUntil, effectiveSubscriptionStatus, isPaidSubscription, billingStartDateOf, paidMonthsOf, trialStatusFor, FREE_MONTHS_ON_SUBSCRIPTION, type PlatformData } from "../lib/platform-data";
+import { PLATFORM_OWNER, initialPlatformData, migrateLegacyPlans, platformAudit, addMonths, daysUntil, effectiveSubscriptionStatus, isPaidSubscription, billingStartDateOf, paidMonthsOf, trialStatusFor, ensureCommercialShape, generateSalespersonCode, normalizeSalespersonCode, salespersonForRef, salespersonForUser, commercialSpaceFor, FREE_MONTHS_ON_SUBSCRIPTION, type PlatformData } from "../lib/platform-data";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 import { isPlatformAdmin } from "./clinic";
 
@@ -59,7 +63,9 @@ async function withPlatform<T>(write: boolean, action: (data: PlatformData) => T
     }
     if (!row) throw new Error("Platform initialization failed");
     const data = row.data as PlatformData;
-    if (migrateLegacyPlans(data)) {
+    // Codes courts des commerciaux + rapports d'activité (18 déc. 2026) :
+    // complétés une fois, persistés, ensuite idempotent.
+    if (migrateLegacyPlans(data) || ensureCommercialShape(data)) {
       await db.update(clinicsTable).set({ data, updatedAt: new Date() }).where(eq(clinicsTable.owner, PLATFORM_OWNER));
     }
     return action(data);
@@ -71,7 +77,7 @@ async function withPlatform<T>(write: boolean, action: (data: PlatformData) => T
     const data = row.data as PlatformData;
     // Fusion des plans du 27 nov. 2026 : aligne une ligne existante (le seed
     // ne réécrit pas une ligne déjà présente). Persistée dès ce premier accès.
-    const migrated = migrateLegacyPlans(data);
+    const migrated = migrateLegacyPlans(data) || ensureCommercialShape(data);
     const result = action(data);
     if (write || migrated) await tx.update(clinicsTable).set({ data, updatedAt: new Date() }).where(eq(clinicsTable.owner, PLATFORM_OWNER));
     return result;
@@ -90,11 +96,62 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-/** Publique : indique si l'utilisateur courant administre la plateforme. En démo (sans session), toujours faux. */
-router.get("/platform/me", (req, res): void => {
+/**
+ * Publique : indique si l'utilisateur courant administre la plateforme
+ * et/ou est un commercial lié (espace personnel /commercial). En démo
+ * (sans session), toujours faux. Ne révèle rien d'autre.
+ */
+router.get("/platform/me", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
-  res.json(GetPlatformMeResponse.parse({ isPlatformAdmin: isPlatformAdmin(getAuth(req).userId) }));
+  const userId = getAuth(req).userId;
+  let isSalesperson = false;
+  if (userId) {
+    isSalesperson = await withPlatform(false, (data) => !!salespersonForUser(data, userId));
+  }
+  res.json(GetPlatformMeResponse.parse({ isPlatformAdmin: isPlatformAdmin(userId), isSalesperson }));
 });
+
+// ---------- Espace personnel du commercial ----------
+// Lecture seule de SES cliniques apportées et de SES commissions, plus
+// l'envoi de SON rapport d'activité. Jamais l'espace admin, jamais un
+// patient ni une donnée médicale : le filtrage est côté serveur
+// (commercialSpaceFor) sur la fiche liée au compte Clerk connecté.
+// Déclarées avant `router.use("/platform", requireAdmin)` car ce ne sont
+// pas des routes admin ; /commercial/* n'est pas sous /platform.
+
+router.get("/commercial/me", handler(async (req, res) => {
+  const userId = getAuth(req).userId;
+  if (!userId) { res.status(401).json({ error: "Connectez-vous pour ouvrir votre espace commercial." }); return; }
+  const result = await withPlatform(false, (data) => {
+    const sp = salespersonForUser(data, userId);
+    if (!sp) fail("Ce compte n'est lié à aucune fiche commercial active. Contactez l'administration ORIONEXA (admin@orionexa.net) pour lier votre compte.", 403);
+    return GetCommercialMeResponse.parse(commercialSpaceFor(data, sp));
+  });
+  res.json(result);
+}));
+
+router.post("/commercial/activity-reports", handler(async (req, res) => {
+  const userId = getAuth(req).userId;
+  if (!userId) { res.status(401).json({ error: "Connectez-vous pour envoyer votre rapport d'activité." }); return; }
+  const parsed = CreateCommercialActivityReportBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Vérifiez la date et les nombres saisis." }); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.data.date) || parsed.data.date > today()) {
+    res.status(400).json({ error: "La date du rapport ne peut pas être dans le futur." }); return;
+  }
+  const result = await withPlatform(true, (data) => {
+    const sp = salespersonForUser(data, userId);
+    if (!sp) fail("Ce compte n'est lié à aucune fiche commercial active.", 403);
+    const report = {
+      id: id(), commercialId: sp.id, commercialName: `${sp.firstName} ${sp.lastName}`,
+      date: parsed.data.date, visits: parsed.data.visits, calls: parsed.data.calls,
+      trials: parsed.data.trials, notes: parsed.data.notes.trim(), createdAt: now(),
+    };
+    data.activityReports = [report, ...(data.activityReports ?? [])].slice(0, 2000);
+    platformAudit(data, userId, "activity.report", "salesperson", sp.id, `Rapport d'activité ${report.date} — ${sp.firstName} ${sp.lastName} : ${report.visits} visite(s), ${report.calls} appel(s), ${report.trials} essai(s)`);
+    return CreateCommercialActivityReportResponse.parse(report);
+  });
+  res.status(201).json(result);
+}));
 
 // ---------- Essai gratuit en libre-service ----------
 // Ces deux routes ne sont PAS réservées aux administrateurs : toute clinique
@@ -128,10 +185,11 @@ router.post("/platform/trial/start", handler(async (req, res) => {
     if (!trialPlan) {
       fail("L'essai gratuit n'est pas disponible pour le moment. Contactez ORIONEXA.", 503);
     }
-    // Parrainage : le paramètre ref= désigne un commercial existant et actif.
-    // Un ref inconnu ou inactif est simplement ignoré (source web).
-    const ref = (parsed.data.ref ?? "").trim();
-    const salesperson = ref ? data.salespeople.find((s) => s.id === ref && s.active) : undefined;
+    // Parrainage : le paramètre ref= désigne un commercial existant et actif,
+    // par son code court dicible (ex. AGBE01, saisi ou via le lien) ou par
+    // l'ancien identifiant interne. Un ref inconnu ou inactif est
+    // simplement ignoré (source web).
+    const salesperson = salespersonForRef(data, parsed.data.ref ?? "");
     const start = today();
     const endDate = addMonths(start, 1);
     const client: PlatformClient = {
@@ -179,6 +237,28 @@ function handler(fn: (req: Request, res: Response) => Promise<void>) {
   };
 }
 
+/**
+ * Code court du commercial : celui saisi par l'admin (validé, unique) ou
+ * généré automatiquement depuis le nom. Un code déjà pris par un autre
+ * commercial est refusé : le rattachement des essais doit rester sans ambiguïté.
+ */
+function resolveSalespersonCode(data: PlatformData, raw: string, firstName: string, lastName: string, selfId: string): string {
+  if (!raw.trim()) return generateSalespersonCode(data, firstName, lastName);
+  const code = normalizeSalespersonCode(raw);
+  if (!code) fail("Le code du commercial doit contenir 4 à 12 lettres ou chiffres (ex. AGBE01).");
+  if (data.salespeople.some((s) => s.id !== selfId && (s.code ?? "").toUpperCase() === code)) {
+    fail(`Le code ${code} est déjà utilisé par un autre commercial.`, 409);
+  }
+  return code;
+}
+
+/** Un compte Clerk ne peut être lié qu'à une seule fiche commercial. */
+function assertSalespersonLinkUnique(data: PlatformData, userId: string, selfId: string) {
+  if (userId && data.salespeople.some((s) => s.id !== selfId && s.userId === userId)) {
+    fail("Ce compte est déjà lié à un autre commercial.", 409);
+  }
+}
+
 // ---------- Tableau de bord ----------
 router.get("/platform/dashboard", handler(async (_req, res) => {
   const result = await withPlatform(false, (data) => {
@@ -202,7 +282,9 @@ router.get("/platform/dashboard", handler(async (_req, res) => {
       clientsActive: data.clients.filter((c) => c.status === "active").length,
       mrr,
       revenueTotal: confirmed.reduce((sum, s) => sum + s.amount, 0),
-      commissionsTotal: confirmed.reduce((sum, s) => sum + s.commission, 0),
+      // Commissions dues ou payées seulement : une commission n'est due que
+      // quand le paiement du client est confirmé reçu (jamais avant).
+      commissionsTotal: confirmed.filter((s) => s.paymentConfirmedAt).reduce((sum, s) => sum + s.commission, 0),
       salespeopleCount: data.salespeople.filter((s) => s.active).length,
       recentClients,
     });
@@ -284,7 +366,9 @@ router.post("/platform/salespeople", handler(async (req, res) => {
   const parsed = CreatePlatformSalespersonBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Vérifiez les champs obligatoires." }); return; }
   const result = await withPlatform(true, (data) => {
-    const sp = { ...parsed.data, id: id() };
+    const sp = { ...parsed.data, id: id(), code: "", userId: (parsed.data.userId ?? "").trim() };
+    sp.code = resolveSalespersonCode(data, parsed.data.code ?? "", sp.firstName, sp.lastName, "");
+    assertSalespersonLinkUnique(data, sp.userId, "");
     data.salespeople.unshift(sp);
     platformAudit(data, actorId(req), "salesperson.create", "salesperson", sp.id, `Commercial ${sp.firstName} ${sp.lastName} créé`);
     return CreatePlatformSalespersonResponse.parse(sp);
@@ -299,7 +383,10 @@ router.put("/platform/salespeople/:id", handler(async (req, res) => {
   const result = await withPlatform(true, (data) => {
     const sp = data.salespeople.find((s) => s.id === params.data.id);
     if (!sp) fail("Commercial introuvable.", 404);
-    Object.assign(sp, parsed.data);
+    const code = resolveSalespersonCode(data, parsed.data.code ?? sp.code ?? "", parsed.data.firstName, parsed.data.lastName, sp.id);
+    const userId = (parsed.data.userId ?? sp.userId ?? "").trim();
+    assertSalespersonLinkUnique(data, userId, sp.id);
+    Object.assign(sp, parsed.data, { code, userId });
     platformAudit(data, actorId(req), "salesperson.update", "salesperson", sp.id, `Commercial ${sp.firstName} ${sp.lastName} mis à jour`);
     return UpdatePlatformSalespersonResponse.parse(sp);
   });
@@ -426,6 +513,9 @@ router.post("/platform/subscriptions", handler(async (req, res) => {
       amount, commission, status: "confirmée",
       createdAt: now(), label: `Abonnement ${plan.name} — ${durationMonths} mois${freeLabel}`,
       commissionDueDate: billingStartDate,
+      // Commission « à venir » tant que le paiement du client n'est pas
+      // confirmé reçu par l'admin : elle ne devient due qu'à ce moment.
+      paymentConfirmedAt: "", commissionPaidAt: "",
     });
     client.status = "active";
     client.planId = plan.id;
@@ -462,6 +552,61 @@ router.get("/platform/sales", handler(async (req, res) => {
       ? data.sales.filter((s) => s.source === source)
       : data.sales;
     return GetPlatformSalesResponse.parse(sales);
+  });
+  res.json(result);
+}));
+
+// ---------- Rapports d'activité (admin) ----------
+router.get("/platform/activity-reports", handler(async (_req, res) => {
+  const result = await withPlatform(false, (data) => {
+    const reports = [...(data.activityReports ?? [])]
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 200)
+      .map((r) => ({
+        ...r,
+        commercialName: r.commercialName || (() => {
+          const sp = data.salespeople.find((s) => s.id === r.commercialId);
+          return sp ? `${sp.firstName} ${sp.lastName}` : "Commercial supprimé";
+        })(),
+      }));
+    return GetPlatformActivityReportsResponse.parse(reports);
+  });
+  res.json(result);
+}));
+
+// ---------- Paiement client et commission (admin) ----------
+// Règle ORIONEXA : la commission n'est due que quand le client paie
+// réellement. L'admin confirme le paiement reçu (commission due), puis
+// marque la commission versée au commercial.
+router.post("/platform/sales/:id/confirm-payment", handler(async (req, res) => {
+  const params = ConfirmPlatformSalePaymentParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Identifiant invalide." }); return; }
+  const result = await withPlatform(true, (data) => {
+    const sale = data.sales.find((s) => s.id === params.data.id);
+    if (!sale) fail("Vente introuvable.", 404);
+    if (sale.amount <= 0) fail("Aucun paiement n'est attendu sur cette vente (montant 0 FCFA).", 400);
+    if (sale.paymentConfirmedAt) fail("Le paiement de cette vente est déjà confirmé.", 409);
+    sale.paymentConfirmedAt = now();
+    const client = data.clients.find((c) => c.id === sale.clientId);
+    platformAudit(data, actorId(req), "sale.payment_confirmed", "sale", sale.id, `Paiement confirmé — ${client?.clinicName ?? sale.clientId} (${sale.amount.toLocaleString("fr-FR")} FCFA), commission due : ${sale.commission.toLocaleString("fr-FR")} FCFA`);
+    return ConfirmPlatformSalePaymentResponse.parse(sale);
+  });
+  res.json(result);
+}));
+
+router.post("/platform/sales/:id/mark-commission-paid", handler(async (req, res) => {
+  const params = MarkPlatformSaleCommissionPaidParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Identifiant invalide." }); return; }
+  const result = await withPlatform(true, (data) => {
+    const sale = data.sales.find((s) => s.id === params.data.id);
+    if (!sale) fail("Vente introuvable.", 404);
+    if (!sale.paymentConfirmedAt) fail("Confirmez d'abord le paiement du client : la commission n'est due qu'après paiement réel.", 400);
+    if (sale.commission <= 0) fail("Aucune commission sur cette vente.", 400);
+    if (sale.commissionPaidAt) fail("Cette commission est déjà marquée payée.", 409);
+    sale.commissionPaidAt = now();
+    const sp = data.salespeople.find((s) => s.id === sale.commercialId);
+    platformAudit(data, actorId(req), "sale.commission_paid", "sale", sale.id, `Commission payée — ${sp ? `${sp.firstName} ${sp.lastName}` : sale.commercialId} (${sale.commission.toLocaleString("fr-FR")} FCFA)`);
+    return MarkPlatformSaleCommissionPaidResponse.parse(sale);
   });
   res.json(result);
 }));

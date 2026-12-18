@@ -29,6 +29,7 @@ const Parametres = lazy(() => import("@/pages/parametres"));
 const Journal = lazy(() => import("@/pages/journal"));
 const Utilisateurs = lazy(() => import("@/pages/utilisateurs"));
 const Commercialisation = lazy(() => import("@/pages/commercialisation"));
+const Commercial = lazy(() => import("@/pages/commercial"));
 const GuidePage = lazy(() => import("@/pages/guide"));
 
 const clerkPubKey = import.meta.env.VITE_CLERK_USE_CONFIGURED_KEY === "true"
@@ -228,6 +229,7 @@ function AppRoutes() {
               <Route path="/journal" component={Journal} />
               <Route path="/utilisateurs" component={Utilisateurs} />
               <Route path="/commercialisation" component={Commercialisation} />
+              <Route path="/commercial" component={Commercial} />
               <Route path="/sign-in/*?" component={SignInPage} />
               <Route path="/sign-up/*?" component={SignUpPage} />
               <Route component={NotFound} />

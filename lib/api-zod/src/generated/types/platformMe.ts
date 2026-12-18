@@ -8,4 +8,5 @@
 
 export interface PlatformMe {
   isPlatformAdmin: boolean;
+  isSalesperson: boolean;
 }

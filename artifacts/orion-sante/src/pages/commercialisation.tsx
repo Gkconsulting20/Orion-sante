@@ -19,6 +19,9 @@ import {
   useDeletePlatformPlan,
   useCreatePlatformSubscription,
   useCancelPlatformSubscription,
+  useGetPlatformActivityReports,
+  useConfirmPlatformSalePayment,
+  useMarkPlatformSaleCommissionPaid,
   type PlatformClient,
   type PlatformPlan,
   type PlatformSalesperson,
@@ -40,7 +43,7 @@ function effectiveSubStatus(s: { status: string; endDate: string }): string {
   return s.endDate < todayKey() ? "expired" : "active";
 }
 
-type Tab = "dashboard" | "clients" | "commerciaux" | "plans" | "abonnements" | "ventes" | "guide";
+type Tab = "dashboard" | "clients" | "commerciaux" | "plans" | "abonnements" | "ventes" | "activite" | "guide";
 
 export default function Commercialisation() {
   const me = useGetPlatformMe({ query: { staleTime: 5 * 60_000, retry: 1 } });
@@ -72,6 +75,7 @@ export default function Commercialisation() {
             { value: "plans", label: "Plans tarifaires" },
             { value: "abonnements", label: "Abonnements" },
             { value: "ventes", label: "Ventes" },
+            { value: "activite", label: "Activité des commerciaux" },
             { value: "guide", label: "Guide" },
           ]}
         />
@@ -82,6 +86,7 @@ export default function Commercialisation() {
       {tab === "plans" && <PlansTab />}
       {tab === "abonnements" && <SubscriptionsTab />}
       {tab === "ventes" && <SalesTab />}
+      {tab === "activite" && <ActivityTab />}
       {tab === "guide" && <GuideTab />}
     </div>
   );
@@ -106,7 +111,7 @@ function DashboardTab() {
         <Stat label="Cliniques clientes" value={String(data.clientsTotal)} hint={`${data.clientsTrial} en essai · ${data.clientsActive} actives`} />
         <Stat label="MRR (revenu mensuel)" value={fcfa(data.mrr)} tone="lagoon" hint="Abonnements actifs en facturation · hors période gratuite" />
         <Stat label="Chiffre d'affaires total" value={fcfa(data.revenueTotal)} hint="Ventes confirmées · montants dus après les 2 mois gratuits" />
-        <Stat label="Commerciaux" value={String(data.salespeopleCount)} hint={`${fcfa(data.commissionsTotal)} de commissions`} />
+        <Stat label="Commerciaux" value={String(data.salespeopleCount)} hint={`${fcfa(data.commissionsTotal)} de commissions dues ou payées (paiement client confirmé)`} />
       </div>
       <section className="panel overflow-hidden rise">
         <div className="px-5 py-4 border-b"><h3 className="font-semibold">10 dernières cliniques</h3></div>
@@ -321,20 +326,20 @@ function SalespeopleTab() {
   const [editing, setEditing] = useState<PlatformSalesperson | null>(null);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState("");
-  const [f, setF] = useState({ firstName: "", lastName: "", email: "", phone: "", region: "", commissionRate: "10", monthlyGoal: "500000", active: true });
+  const [f, setF] = useState({ firstName: "", lastName: "", email: "", phone: "", region: "", commissionRate: "10", monthlyGoal: "500000", active: true, code: "", userId: "" });
 
   if (isLoading) return <PageSkeleton />;
   if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   function startNew() {
     setEditing(null);
-    setF({ firstName: "", lastName: "", email: "", phone: "", region: "", commissionRate: "10", monthlyGoal: "500000", active: true });
+    setF({ firstName: "", lastName: "", email: "", phone: "", region: "", commissionRate: "10", monthlyGoal: "500000", active: true, code: "", userId: "" });
     setErr("");
     setOpen(true);
   }
   function startEdit(s: PlatformSalesperson) {
     setEditing(s);
-    setF({ firstName: s.firstName, lastName: s.lastName, email: s.email, phone: s.phone, region: s.region, commissionRate: String(s.commissionRate), monthlyGoal: String(s.monthlyGoal), active: s.active });
+    setF({ firstName: s.firstName, lastName: s.lastName, email: s.email, phone: s.phone, region: s.region, commissionRate: String(s.commissionRate), monthlyGoal: String(s.monthlyGoal), active: s.active, code: s.code ?? "", userId: s.userId ?? "" });
     setErr("");
     setOpen(true);
   }
@@ -342,7 +347,7 @@ function SalespeopleTab() {
     e.preventDefault();
     setErr("");
     if (!f.firstName.trim() || !f.lastName.trim()) return setErr("Nom et prénom sont obligatoires.");
-    const payload = { firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), phone: f.phone.trim(), region: f.region.trim(), commissionRate: Math.min(100, Math.max(0, Number(f.commissionRate) || 0)), monthlyGoal: Math.max(0, intOnly(f.monthlyGoal)), active: f.active };
+    const payload = { firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), phone: f.phone.trim(), region: f.region.trim(), commissionRate: Math.min(100, Math.max(0, Number(f.commissionRate) || 0)), monthlyGoal: Math.max(0, intOnly(f.monthlyGoal)), active: f.active, code: f.code.trim().toUpperCase(), userId: f.userId.trim() };
     try {
       if (editing) {
         await update.mutateAsync({ id: editing.id, data: payload });
@@ -368,7 +373,7 @@ function SalespeopleTab() {
     }
   }
   async function copyLink(s: PlatformSalesperson) {
-    const link = `${window.location.origin}/sign-up?ref=${s.id}`;
+    const link = `${window.location.origin}/sign-up?ref=${s.code || s.id}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopied(s.id);
@@ -381,7 +386,7 @@ function SalespeopleTab() {
   return (
     <div>
       <div className="flex justify-between items-center mb-3">
-        <p className="text-sm text-muted-foreground">{data.length} commercial(aux). Commission par défaut : 10 % des ventes.</p>
+        <p className="text-sm text-muted-foreground">{data.length} commercial(aux). Commission par défaut : 10 %, due seulement quand la clinique a réellement payé. Chaque commercial a un code court dicible, son lien d'affiliation et, une fois son compte lié, son espace personnel /commercial (lecture seule, ses cliniques et commissions uniquement — jamais l'administration, jamais les patients).</p>
         <Button onClick={startNew} data-testid="button-new-salesperson"><Plus className="size-4 mr-1.5" /> Nouveau commercial</Button>
       </div>
       {err && <div className="mb-3 text-sm rounded-lg bg-destructive/10 text-destructive px-3 py-2">{err}</div>}
@@ -398,7 +403,8 @@ function SalespeopleTab() {
                   <th className="label-s px-4 py-2.5">Commission</th>
                   <th className="label-s px-4 py-2.5 hidden lg:table-cell">Objectif mensuel</th>
                   <th className="label-s px-4 py-2.5">Actif</th>
-                  <th className="label-s px-4 py-2.5">Lien de parrainage</th>
+                  <th className="label-s px-4 py-2.5">Code et lien d'affiliation</th>
+                  <th className="label-s px-4 py-2.5 hidden lg:table-cell">Compte lié</th>
                   <th />
                 </tr>
               </thead>
@@ -414,8 +420,9 @@ function SalespeopleTab() {
                       <button className="inline-flex items-center gap-1.5 text-xs rounded-lg border px-2 py-1.5 hover:bg-secondary" onClick={() => copyLink(s)} data-testid={`button-copy-ref-${s.id}`}>
                         {copied === s.id ? <Check className="size-3.5 text-lagoon" /> : <Copy className="size-3.5" />} {copied === s.id ? "Copié !" : "Copier le lien"}
                       </button>
-                      <div className="text-[11px] text-muted-foreground mt-1 num truncate max-w-[220px]">/sign-up?ref={s.id}</div>
+                      <div className="text-[11px] text-muted-foreground mt-1 num truncate max-w-[220px]">Code {s.code || "—"} · /sign-up?ref={s.code || s.id}</div>
                     </td>
+                    <td className="px-4 py-3 hidden lg:table-cell">{s.userId ? "Oui — espace /commercial ouvert" : "Non"}</td>
                     <td className="px-3 py-3">
                       <div className="flex gap-1 justify-end">
                         <Button size="sm" variant="ghost" onClick={() => startEdit(s)} data-testid={`button-edit-salesperson-${s.id}`}>Modifier</Button>
@@ -434,7 +441,7 @@ function SalespeopleTab() {
         <DialogContent className="max-w-xl max-h-[92dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display">{editing ? "Modifier le commercial" : "Nouveau commercial"}</DialogTitle>
-            <DialogDescription>Le lien de parrainage /sign-up?ref=… est affiché dans le tableau.</DialogDescription>
+            <DialogDescription>Le code court (dicible au téléphone) et le lien d'affiliation /sign-up?ref=CODE sont affichés dans le tableau. Liez le compte du commercial pour ouvrir son espace personnel /commercial.</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-3">
@@ -450,6 +457,12 @@ function SalespeopleTab() {
                   <option value="1">Oui</option>
                   <option value="0">Non</option>
                 </select>
+              </Field>
+              <Field label="Code court (vide = généré)" hint="4 à 12 lettres/chiffres, dicible : la clinique le saisit à l'inscription de son essai.">
+                <input className="field num uppercase" value={f.code} maxLength={12} placeholder="Ex. AGBE01" onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} data-testid="input-sp-code" />
+              </Field>
+              <Field label="Identifiant Clerk du commercial (optionnel)" hint="user_… — le commercial crée d'abord son compte sur Orion Santé, puis vous liez son identifiant ici : il obtient son espace /commercial, sans aucun accès admin.">
+                <input className="field" value={f.userId} maxLength={200} placeholder="user_…" onChange={(e) => setF({ ...f, userId: e.target.value })} data-testid="input-sp-userid" />
               </Field>
             </div>
             {err && <div className="text-sm rounded-lg bg-destructive/10 text-destructive px-3 py-2">{err}</div>}
@@ -755,6 +768,11 @@ function SalesTab() {
   const clients = useGetPlatformClients({ query: { staleTime: 15_000, retry: 1 } });
   const salespeople = useGetPlatformSalespeople({ query: { staleTime: 15_000, retry: 1 } });
   const all = useGetPlatformSales({}, { query: { staleTime: 15_000, retry: 1 } });
+  const confirmPayment = useConfirmPlatformSalePayment();
+  const markPaid = useMarkPlatformSaleCommissionPaid();
+  const refresh = useRefreshPlatform();
+  const { toast } = useToast();
+  const [saleErr, setSaleErr] = useState("");
 
   const clientName = (id: string) => (clients.data ?? []).find((c) => c.id === id)?.clinicName ?? "Client supprimé";
   const spName = (id: string) => {
@@ -768,6 +786,25 @@ function SalesTab() {
 
   const byChannel = (src: string) => (all.data ?? []).filter((s) => s.source === src);
   const sum = (list: { amount: number }[]) => list.reduce((n, s) => n + s.amount, 0);
+
+  // Commission due seulement quand la clinique a réellement payé : l'admin
+  // confirme le paiement reçu, puis marque la commission versée.
+  async function onConfirmPayment(id: string) {
+    setSaleErr("");
+    try {
+      await confirmPayment.mutateAsync({ id });
+      await refresh();
+      toast({ title: "Paiement confirmé", description: "La commission du commercial est maintenant due." });
+    } catch (err) { setSaleErr(errMsg(err)); }
+  }
+  async function onMarkPaid(id: string) {
+    setSaleErr("");
+    try {
+      await markPaid.mutateAsync({ id });
+      await refresh();
+      toast({ title: "Commission marquée payée" });
+    } catch (err) { setSaleErr(errMsg(err)); }
+  }
 
   return (
     <div>
@@ -788,6 +825,7 @@ function SalesTab() {
           ]}
         />
       </div>
+      {saleErr && <div className="mb-3 text-sm rounded-lg bg-destructive/10 text-destructive px-3 py-2">{saleErr}</div>}
       <div className="panel overflow-hidden rise">
         {data.length === 0 ? (
           <Empty icon={<Briefcase className="size-5" />} title="Aucune vente" text="Les ventes sont créées automatiquement à chaque abonnement." />
@@ -802,8 +840,10 @@ function SalesTab() {
                   <th className="label-s px-4 py-2.5">Source</th>
                   <th className="label-s px-4 py-2.5">Montant</th>
                   <th className="label-s px-4 py-2.5">Commission</th>
-                  <th className="label-s px-4 py-2.5 hidden lg:table-cell">Commission due le</th>
+                  <th className="label-s px-4 py-2.5 hidden lg:table-cell">Facturation dès le</th>
+                  <th className="label-s px-4 py-2.5">État de la commission</th>
                   <th className="label-s px-4 py-2.5 hidden lg:table-cell">Libellé</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -816,7 +856,74 @@ function SalesTab() {
                     <td className="px-4 py-3 num">{fcfa(s.amount)}</td>
                     <td className="px-4 py-3 num">{fcfa(s.commission)}</td>
                     <td className="px-4 py-3 hidden lg:table-cell">{s.commissionDueDate ? fDate(s.commissionDueDate) : "—"}</td>
+                    <td className="px-4 py-3">
+                      {s.commissionPaidAt
+                        ? <>Payée<div className="text-xs text-muted-foreground">{fDate(s.commissionPaidAt)}</div></>
+                        : s.paymentConfirmedAt
+                          ? <>Due — paiement confirmé<div className="text-xs text-muted-foreground">{fDate(s.paymentConfirmedAt)}</div></>
+                          : <>À venir<div className="text-xs text-muted-foreground">en attente du paiement de la clinique</div></>}
+                    </td>
                     <td className="px-4 py-3 hidden lg:table-cell text-muted-foreground">{s.label}</td>
+                    <td className="px-3 py-3 text-right whitespace-nowrap">
+                      {!s.paymentConfirmedAt && s.amount > 0 && (
+                        <Button size="sm" variant="ghost" onClick={() => onConfirmPayment(s.id)} disabled={confirmPayment.isPending} data-testid={`button-confirm-payment-${s.id}`}>Confirmer le paiement reçu</Button>
+                      )}
+                      {s.paymentConfirmedAt && !s.commissionPaidAt && s.commission > 0 && (
+                        <Button size="sm" variant="ghost" onClick={() => onMarkPaid(s.id)} disabled={markPaid.isPending} data-testid={`button-mark-commission-paid-${s.id}`}>Marquer la commission payée</Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Activité des commerciaux ---------------- */
+function ActivityTab() {
+  const { data, isLoading, error, refetch } = useGetPlatformActivityReports({ query: { staleTime: 15_000, retry: 1 } });
+  if (isLoading) return <PageSkeleton />;
+  if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
+  const totals = data.reduce(
+    (acc, r) => ({ visits: acc.visits + r.visits, calls: acc.calls + r.calls, trials: acc.trials + r.trials }),
+    { visits: 0, calls: 0, trials: 0 },
+  );
+  return (
+    <div>
+      <div className="grid sm:grid-cols-3 gap-3 mb-3">
+        <Stat label="Visites déclarées" value={String(totals.visits)} hint={`${data.length} rapport(s) d'activité`} />
+        <Stat label="Appels déclarés" value={String(totals.calls)} />
+        <Stat label="Essais accompagnés déclarés" value={String(totals.trials)} hint="Les essais réellement rattachés sont dans « Cliniques clientes »" />
+      </div>
+      <div className="panel overflow-hidden rise">
+        {data.length === 0 ? (
+          <Empty icon={<Briefcase className="size-5" />} title="Aucun rapport d'activité" text="Les commerciaux envoient leurs rapports depuis leur espace personnel /commercial." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left border-b bg-secondary/50">
+                  <th className="label-s px-4 py-2.5">Date</th>
+                  <th className="label-s px-4 py-2.5">Commercial</th>
+                  <th className="label-s px-4 py-2.5">Visites</th>
+                  <th className="label-s px-4 py-2.5">Appels</th>
+                  <th className="label-s px-4 py-2.5">Essais</th>
+                  <th className="label-s px-4 py-2.5 hidden md:table-cell">Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((r) => (
+                  <tr key={r.id} className="border-b last:border-0" data-testid={`row-activity-${r.id}`}>
+                    <td className="px-4 py-3">{fDate(r.date)}</td>
+                    <td className="px-4 py-3 font-medium">{r.commercialName || "—"}</td>
+                    <td className="px-4 py-3 num">{r.visits}</td>
+                    <td className="px-4 py-3 num">{r.calls}</td>
+                    <td className="px-4 py-3 num">{r.trials}</td>
+                    <td className="px-4 py-3 hidden md:table-cell text-muted-foreground">{r.notes || "—"}</td>
                   </tr>
                 ))}
               </tbody>

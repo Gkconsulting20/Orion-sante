@@ -1,5 +1,7 @@
 import {
+  type ActivityReport,
   type AuditLogEntry,
+  type CommercialSpace,
   type PlatformClient,
   type PlatformPlan,
   type PlatformSale,
@@ -33,6 +35,137 @@ export interface PlatformData {
   subscriptions: PlatformSubscription[];
   sales: PlatformSale[];
   auditLog: AuditLogEntry[];
+  /** Rapports d'activité des commerciaux (18 déc. 2026). Absent des anciennes lignes. */
+  activityReports?: ActivityReport[];
+}
+
+/**
+ * Code court dicible du commercial (18 déc. 2026) : 4 lettres du nom +
+ * numéro sur 2 chiffres (ex. AGBE01), unique, facile à dicter au téléphone
+ * contrairement à l'ancien lien avec l'identifiant interne. Le lien
+ * d'affiliation devient /sign-up?ref=CODE ; l'ancien ref=<id> reste accepté.
+ */
+export function generateSalespersonCode(data: PlatformData, firstName: string, lastName: string): string {
+  const letters = `${lastName}${firstName}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z]/g, "");
+  const base = (letters + "XXXX").slice(0, 4);
+  const taken = new Set(data.salespeople.map((sp) => (sp.code ?? "").toUpperCase()));
+  for (let n = 1; n <= 99; n++) {
+    const code = `${base}${String(n).padStart(2, "0")}`;
+    if (!taken.has(code)) return code;
+  }
+  return `${base}${id().slice(0, 4).toUpperCase()}`;
+}
+
+/** Normalise un code saisi par l'admin : majuscules, lettres/chiffres, 4 à 12 caractères. */
+export function normalizeSalespersonCode(raw: string): string | null {
+  const code = raw.trim().toUpperCase();
+  return /^[A-Z0-9]{4,12}$/.test(code) ? code : null;
+}
+
+/**
+ * Complète les fiches commerciales anciennes : code court généré si absent,
+ * userId vide si absent, tableau des rapports d'activité créé. Idempotent ;
+ * renvoie vrai si quelque chose a changé (à persister).
+ */
+export function ensureCommercialShape(data: PlatformData): boolean {
+  let changed = false;
+  if (!Array.isArray(data.activityReports)) { data.activityReports = []; changed = true; }
+  for (const sp of data.salespeople) {
+    if (!sp.code) { sp.code = generateSalespersonCode(data, sp.firstName, sp.lastName); changed = true; }
+    if (sp.userId === undefined) { sp.userId = ""; changed = true; }
+  }
+  return changed;
+}
+
+/** Commercial actif lié à un compte Clerk, ou undefined. C'est le seul accès à /commercial. */
+export function salespersonForUser(data: PlatformData, userId: string | null | undefined): PlatformSalesperson | undefined {
+  if (!userId) return undefined;
+  return data.salespeople.find((sp) => sp.active && sp.userId === userId);
+}
+
+/**
+ * Rattachement d'un essai : le ref= peut être le code court dicible
+ * (insensible à la casse) ou, pour les anciens liens, l'identifiant interne.
+ * Seul un commercial actif est rattaché ; inconnu = source web.
+ */
+export function salespersonForRef(data: PlatformData, ref: string): PlatformSalesperson | undefined {
+  const clean = ref.trim();
+  if (!clean) return undefined;
+  return data.salespeople.find(
+    (sp) => sp.active && (sp.id === clean || (sp.code ?? "").toUpperCase() === clean.toUpperCase()),
+  );
+}
+
+/**
+ * État d'une commission (règle ORIONEXA : due seulement quand le client
+ * paie réellement) : a_venir tant que l'admin n'a pas confirmé le paiement
+ * du client, due après confirmation, payee une fois versée au commercial.
+ */
+export function commissionStatusOf(sale: PlatformSale): "a_venir" | "due" | "payee" {
+  if (sale.commissionPaidAt) return "payee";
+  if (sale.paymentConfirmedAt) return "due";
+  return "a_venir";
+}
+
+/**
+ * Espace personnel d'un commercial : SES cliniques apportées et SES
+ * commissions uniquement. Aucun patient, aucune donnée médicale, aucune
+ * autre clinique, aucun autre commercial — le filtrage est fait ici, côté
+ * serveur, sur l'identifiant de la fiche liée au compte connecté.
+ */
+export function commercialSpaceFor(data: PlatformData, sp: PlatformSalesperson): CommercialSpace {
+  const myClients = data.clients.filter((c) => c.commercialId === sp.id);
+  const clinics = myClients.map((c) => {
+    const plan = data.plans.find((pl) => pl.id === c.planId);
+    const sub = data.subscriptions
+      .filter((s) => s.clientId === c.id)
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+    return {
+      id: c.id,
+      clinicName: c.clinicName,
+      contactName: c.contactName,
+      phone: c.phone,
+      status: c.status,
+      planName: plan?.name ?? "",
+      planAmount: c.planAmount,
+      createdAt: c.createdAt,
+      subscriptionStatus: sub ? effectiveSubscriptionStatus(sub) : ("none" as const),
+      subscriptionEndDate: sub?.endDate ?? "",
+    };
+  });
+  const commissions = data.sales
+    .filter((s) => s.commercialId === sp.id)
+    .map((s) => ({
+      id: s.id,
+      clinicName: data.clients.find((c) => c.id === s.clientId)?.clinicName ?? "Clinique supprimée",
+      label: s.label,
+      amount: s.amount,
+      commission: s.commission,
+      commissionStatus: commissionStatusOf(s),
+      commissionDueDate: s.commissionDueDate ?? "",
+      paymentConfirmedAt: s.paymentConfirmedAt ?? "",
+      commissionPaidAt: s.commissionPaidAt ?? "",
+      createdAt: s.createdAt,
+    }));
+  const sum = (status: string) => commissions.filter((c) => c.commissionStatus === status).reduce((n, c) => n + c.commission, 0);
+  return {
+    firstName: sp.firstName,
+    lastName: sp.lastName,
+    code: sp.code ?? "",
+    commissionRate: sp.commissionRate,
+    clinicsTotal: clinics.length,
+    clinicsTrial: clinics.filter((c) => c.status === "trial").length,
+    clinicsActive: clinics.filter((c) => c.status === "active").length,
+    commissionDue: sum("due"),
+    commissionPaid: sum("payee"),
+    commissionUpcoming: sum("a_venir"),
+    clinics,
+    commissions,
+    activityReports: (data.activityReports ?? [])
+      .filter((r) => r.commercialId === sp.id)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 100),
+  };
 }
 
 export function platformAudit(
@@ -155,7 +288,7 @@ export function initialPlatformData(): PlatformData {
     { id: "plan-reseau", name: "Réseau", priceMonthly: 29900, periodMonths: 1, maxUsers: 30, maxPatients: 5000, maxStorageGb: 100, features: "30 utilisateurs · 5 000 patients", active: true },
   ];
   const salespeople: PlatformSalesperson[] = [
-    { id: "sp-1", firstName: "Kossi", lastName: "Agbeko", email: "kossi.agbeko@example.tg", phone: "+228 90 11 22 33", region: "Maritime", commissionRate: 10, monthlyGoal: 500000, active: true },
+    { id: "sp-1", firstName: "Kossi", lastName: "Agbeko", email: "kossi.agbeko@example.tg", phone: "+228 90 11 22 33", region: "Maritime", commissionRate: 10, monthlyGoal: 500000, active: true, code: "AGBE01", userId: "" },
   ];
   const clients: PlatformClient[] = [
     { id: "cl-1", clinicName: "Clinique Sainte-Marie (fictif)", contactName: "Afi Mensah", email: "contact@sainte-marie.example.tg", phone: "+228 90 44 55 66", status: "trial", source: "web", commercialId: "", ownerId: "", planId: "plan-trial", planAmount: 0, createdAt, lastLoginAt: "" },
@@ -166,7 +299,7 @@ export function initialPlatformData(): PlatformData {
     { id: "sub-2", clientId: "cl-2", planId: "plan-clinique", startDate: start, durationMonths: 12, endDate: addMonths(start, 12), status: "active", amount: 9900 * 10, commission: 9900 * 10 * 0.1, freeMonths: FREE_MONTHS_ON_SUBSCRIPTION, billingStartDate: addMonths(start, FREE_MONTHS_ON_SUBSCRIPTION) },
   ];
   const sales: PlatformSale[] = [
-    { id: "sale-1", clientId: "cl-2", commercialId: "sp-1", source: "commercial", amount: 9900 * 10, commission: 9900 * 10 * 0.1, status: "confirmée", createdAt, label: "Abonnement Clinique — 12 mois (2 mois gratuits)", commissionDueDate: addMonths(start, FREE_MONTHS_ON_SUBSCRIPTION) },
+    { id: "sale-1", clientId: "cl-2", commercialId: "sp-1", source: "commercial", amount: 9900 * 10, commission: 9900 * 10 * 0.1, status: "confirmée", createdAt, label: "Abonnement Clinique — 12 mois (2 mois gratuits)", commissionDueDate: addMonths(start, FREE_MONTHS_ON_SUBSCRIPTION), paymentConfirmedAt: "", commissionPaidAt: "" },
   ];
   return {
     plans,
@@ -174,6 +307,7 @@ export function initialPlatformData(): PlatformData {
     salespeople,
     subscriptions,
     sales,
+    activityReports: [],
     auditLog: [
       { id: id(), createdAt, actorId: "admin", actorLabel: "Administration ORIONEXA", action: "client.create", entity: "client", recordId: "cl-2", detail: "Clinique Espoir (fictif) inscrite" },
     ],

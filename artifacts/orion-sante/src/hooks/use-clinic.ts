@@ -13,6 +13,7 @@ import {
   getGetPlatformPlansQueryKey,
   getGetPlatformSubscriptionsQueryKey,
   getGetPlatformSalesQueryKey,
+  getGetPlatformActivityReportsQueryKey,
 } from "@workspace/api-client-react";
 
 export { useGetPlatformMe as usePlatformMe };
@@ -74,5 +75,6 @@ export function useRefreshPlatform() {
       qc.invalidateQueries({ queryKey: getGetPlatformPlansQueryKey() }),
       qc.invalidateQueries({ queryKey: getGetPlatformSubscriptionsQueryKey() }),
       qc.invalidateQueries({ queryKey: getGetPlatformSalesQueryKey() }),
+      qc.invalidateQueries({ queryKey: getGetPlatformActivityReportsQueryKey() }),
     ]);
 }

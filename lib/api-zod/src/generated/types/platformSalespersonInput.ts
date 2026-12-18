@@ -31,4 +31,8 @@ export interface PlatformSalespersonInput {
   /** @minimum 0 */
   monthlyGoal: number;
   active: boolean;
+  /** @maxLength 12 */
+  code?: string;
+  /** @maxLength 200 */
+  userId?: string;
 }

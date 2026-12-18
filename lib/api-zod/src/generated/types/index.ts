@@ -7,11 +7,19 @@
  */
 
 export * from './activity';
+export * from './activityReport';
+export * from './activityReportInput';
 export * from './auditLogEntry';
 export * from './cashSession';
 export * from './cashSessionInput';
 export * from './cashSessionInputAction';
 export * from './clinicRole';
+export * from './commercialClinic';
+export * from './commercialClinicStatus';
+export * from './commercialClinicSubscriptionStatus';
+export * from './commercialCommission';
+export * from './commercialCommissionCommissionStatus';
+export * from './commercialSpace';
 export * from './dashboard';
 export * from './expense';
 export * from './expenseCategory';

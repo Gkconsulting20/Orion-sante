@@ -18,4 +18,6 @@ export interface PlatformSale {
   createdAt: string;
   label: string;
   commissionDueDate?: string;
+  paymentConfirmedAt?: string;
+  commissionPaidAt?: string;
 }
